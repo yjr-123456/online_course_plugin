@@ -1,0 +1,824 @@
+import pipStyle from './pip.css';
+export function mountTree(course, signal) {
+  const isTree = () =>
+    !signal.aborted && new URLSearchParams(location.search).get('recruitAndCourseId') === course;
+  const host = document.createElement('div');
+  host.dataset.version = __VERSION__;
+  host.id = 'course-pip-panel';
+  host.style.cssText = 'position:fixed;left:12px;bottom:65px;z-index:2147483600';
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `<style>
+    :host{all:initial}article{box-shadow:0 4px 20px #06132140;background:#102c40;color:white;
+    border-radius:12px;padding:10px 14px;font:14px/1.6 "Microsoft Yahei",sans-serif}
+    header,footer{display:flex;gap:7px;align-items:center}header{justify-content:space-between}
+    section{width:min(256px,75vw)}p{margin:6px 0;overflow-wrap:anywhere}
+    button{background:#27516c;border:0;padding:5px 9px;border-radius:7px;color:white;
+    font:inherit;cursor:pointer}button:hover{filter:brightness(1.15)}
+    #go{background:#83e7cb;color:#073c33;font-weight:bold}#mini{padding:1px 7px}
+    #info,label,small{font-size:12px;color:#c4deec;display:block}
+    input{accent-color:#83e7cb;vertical-align:middle}footer{margin:8px 0;flex-wrap:wrap}footer button{padding:5px 7px}
+    article[data-quiz="yes"] #msg{color:#ffd293}#copy{font-size:12px}
+    </style><article><header><strong>智慧树 · 连播</strong><button id="mini">收起</button></header>
+    <section><p id="msg">点「开始连播」从本节继续</p><span id="info"></span>
+    <footer><button id="go">开始连播</button><button id="pip">互动小窗</button><button id="native">画中画</button><button id="copy" hidden>复制题目</button></footer>
+    <label><input type="checkbox" id="bg" checked> 切换窗口暂停后尝试恢复</label>
+    <label><input type="checkbox" id="remember"> 记住本课程练习反馈 <button id="forget" type="button">清除</button></label>
+    <label><input type="checkbox" id="auto"> 尝试自动点选已匹配的练习（实验）</label>
+    <label><input type="checkbox" id="advance"> 尝试代点下一节（可能跳回首页）</label>
+    <small id="hint">已知题显示答案，关闭弹题后续播</small></section></article>`;
+  document.body.append(host);
+  const el = (k) => root.getElementById(k);
+  const txt = (e) => (e?.innerText || e?.textContent || '').trim();
+  const visible = (e) =>
+    !!(e && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
+  const norm = (s) => s.normalize('NFKC').replace(/\s+/g, '').trim();
+  const say = (s) => {
+    if (el('msg').textContent !== s) el('msg').textContent = s;
+  };
+  const playEl = () =>
+    document.querySelector('#vjs_container_html5_api, .video-study #outContainer video');
+  const rows = () => [
+    ...document.querySelectorAll(
+      '.video-study .chapterScrollbar .list li.video, .video-study .box-right .list li.video',
+    ),
+  ];
+  const key = (r) =>
+    txt(r?.querySelector('.hour')) ||
+    txt(r?.querySelector('.cataloguediv-l')) ||
+    r?.querySelector('.catalogue_title')?.title ||
+    '';
+  const current = () => key(document.querySelector('.video-study li.video.current_play'));
+  const complete = (r) =>
+    !!r?.querySelector('.time_icofinish') ||
+    r?.querySelector('[role=progressbar]')?.getAttribute('aria-valuenow') === '100' ||
+    txt(r?.querySelector('.progress-num')) === '100%';
+  const locked = (r) =>
+    r.matches('[aria-disabled=true],.disabled,.is-disabled,.locked') ||
+    r.querySelector('.icon-lock,.el-icon-lock,.icon-suoding');
+  const quiz = () => {
+    const q = [...document.querySelectorAll('#playTopic-dialog.dialog-test')].find(visible);
+    return mini ? mini.question(q) : q;
+  };
+  const other = () =>
+    [
+      ...document.querySelectorAll(
+        '.el-message-box__wrapper,.el-dialog__wrapper,dialog[open],[role=dialog],.captcha,.yidun_popup,.geetest_panel,.verify-dialog,.verifybox',
+      ),
+    ].some(
+      (x) =>
+        !x.closest('#playTopic-dialog.dialog-test') &&
+        visible(x) &&
+        x.clientWidth > 40 &&
+        x.clientHeight > 25,
+    );
+  const practice = (q) =>
+    !!q &&
+    /不(会)?影响.{0,12}作业.{0,5}考试.{0,5}成绩/.test(norm(txt(q.querySelector('.el-dialog__header'))));
+  const bankId = 'course-pip:practice:v1:' + course;
+  const bank = new Map();
+  const signature = (title, choices) => JSON.stringify([title, choices.slice().sort()]);
+  // Only read saved feedback when the user opts in for this session.
+  el('remember').onchange = () => {
+    bank.clear();
+    if (!el('remember').checked) {
+      el('auto').checked = false;
+      return;
+    }
+    try {
+      const entries = JSON.parse(localStorage.getItem(bankId) || '[]');
+      for (const [k, v] of entries.slice(-250)) {
+        if (typeof k === 'string' && Array.isArray(v) && v.every((x) => typeof x === 'string'))
+          bank.set(k, v);
+      }
+    } catch {
+      el('hint').textContent = '未能读取练习记录，仅在本次页面中使用';
+    }
+  };
+  el('forget').onclick = () => {
+    bank.clear();
+    el('remember').checked = false;
+    el('auto').checked = false;
+    try {
+      localStorage.removeItem(bankId);
+      el('hint').textContent = '本课程已保存的反馈已清除';
+    } catch {
+      el('hint').textContent = '清除失败，请检查浏览器存储设置';
+    }
+  };
+  el('auto').onchange = () => {
+    if (el('auto').checked && !el('remember').checked) {
+      el('auto').checked = false;
+      say('请先开启本课程练习记录');
+    }
+  };
+  function readQuestion(q) {
+    const heading = q.querySelector('.title-tit') || q.querySelector('.topic-title');
+    const list = q.querySelector('.topic-list');
+    let content = heading;
+    if (heading && list && heading.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING) {
+      const span = heading.ownerDocument.createRange();
+      span.setStartBefore(heading);
+      span.setEndBefore(list);
+      content = span.cloneContents();
+      content
+        .querySelectorAll('.right,.error,.answer,.answer-tit,script,style')
+        .forEach((x) => x.remove());
+    }
+    const title = norm(txt(content))
+      .replace(/^([【\[]?(单选题|多选题|判断题)[】\]]?|\d+[.、])+/, '')
+      .replace(/[?。:]+$/, '');
+    const items = [...q.querySelectorAll('.topic-list .topic-item')].filter(visible);
+    const choices = items.map((x) =>
+      norm(txt(x.querySelector('.item-topic')) || txt(x)).replace(/^[A-H][.、:]/, ''),
+    );
+    const sig = signature(title, choices);
+    const safe =
+      title &&
+      items.length >= 2 &&
+      items.length <= 8 &&
+      choices.every(Boolean) &&
+      new Set(choices).size === items.length &&
+      !content.querySelector('img,video,audio,canvas,svg') &&
+      !list.querySelector('img,video,audio,canvas,svg:not(.topic-option),.item-topic svg');
+    return { title, items, choices, sig, safe };
+  }
+  const selected = (e) =>
+    !!e?.querySelector('input:checked,.active,.iconxuanzhong,[aria-checked=true]') ||
+    e?.classList.contains('active') ||
+    [...e.querySelectorAll('svg use')].some((u) =>
+      /xuanzhong/i.test(u.getAttribute('xlink:href') || u.getAttribute('href') || ''),
+    );
+  const btn = (q, pattern) =>
+    [...q.querySelectorAll('.el-dialog__footer .btn,.el-dialog__footer button')].find(
+      (x) =>
+        visible(x) &&
+        !x.matches(':disabled,.disabled,.is-disabled,[aria-disabled=true]') &&
+        pattern.test(norm(txt(x))),
+    );
+  let running = false,
+    video = null,
+    unit = '',
+    target = '',
+    until = 0,
+    waitPlay = false,
+    op = 0,
+    ended = 0,
+    blur = 0,
+    input = 0;
+  let pauseAt = 0,
+    resume = 0,
+    transition = 0,
+    quizAt = 0,
+    quizSig = '',
+    answeredAt = 0,
+    tried = '',
+    manual = false,
+    closing = false;
+  let savedTitle = '',
+    copyText = '',
+    lastReport = 0;
+  const seen = new Set();
+  function clearQuiz() {
+    if (savedTitle && document.title.startsWith('【请答题】')) document.title = savedTitle;
+    savedTitle = '';
+    quizAt = answeredAt = 0;
+    quizSig = tried = copyText = '';
+    manual = closing = false;
+    el('copy').hidden = true;
+    root.querySelector('article').dataset.quiz = 'no';
+    el('hint').textContent = '已知题显示答案，关闭弹题后续播';
+  }
+  function stop(s, pause = false) {
+    running = false;
+    op++;
+    waitPlay = false;
+    target = '';
+    ended = pauseAt = resume = transition = blur = 0;
+    clearQuiz();
+    el('go').textContent = '开始连播';
+    say(s);
+    if (pause && video?.isConnected && !video.paused) video.pause();
+  }
+  function play() {
+    if (!running || !isTree() || quiz() || other() || !video) return;
+    const n = ++op;
+    waitPlay = true;
+    until = Date.now() + 30000;
+    pauseAt = resume = blur = 0;
+    say('正在启动播放器…');
+    video
+      .play()
+      .then(() => {
+        if (n === op && running && !quizAt) {
+          waitPlay = false;
+          say('正在播放 · ' + unit);
+        }
+      })
+      .catch(() => {
+        if (n === op && running && !quizAt) {
+          waitPlay = false;
+          pauseAt = Date.now();
+          say('等待播放器就绪…');
+        }
+      });
+  }
+  function attach(v) {
+    video = v;
+    unit = current();
+    target = '';
+    transition = pauseAt = resume = blur = 0;
+    el('hint').textContent = '已知题显示答案，关闭弹题后续播';
+    ended = v.ended ? Date.now() : 0;
+    if (ended) say('本节已播完，等待进度更新…');
+    else if (!quiz()) play();
+  }
+  function handleQuiz(q, now) {
+    if (!quizAt) {
+      op++;
+      waitPlay = false;
+      pauseAt = blur = resume = 0;
+      quizAt = now;
+      if (!video.paused) video.pause();
+      root.querySelector('article').dataset.quiz = 'yes';
+      root.querySelector('section').hidden = false;
+      el('mini').textContent = '收起';
+      savedTitle = document.title;
+      document.title = '【请答题】' + savedTitle;
+    }
+    const { title, items, choices, sig, safe } = readQuestion(q);
+    if (sig !== quizSig) {
+      quizSig = sig;
+      quizAt = now;
+      tried = '';
+      answeredAt = 0;
+      manual = closing = false;
+    }
+    copyText = [title, ...choices.map((s, i) => String.fromCharCode(65 + i) + '. ' + s)].join('\n');
+    el('copy').hidden = !title;
+    say('第 ' + unit + ' 节有弹题，请在页面作答');
+    if (!practice(q)) {
+      el('hint').textContent = '未确认练习类型，等待你手动作答';
+      return;
+    }
+    const ok = [...q.querySelectorAll('.topic-title .right,.right-answer-tips')].some(visible);
+    const error = [...q.querySelectorAll('.topic-title .error,.error-answer-tips')].some(visible);
+    const result = txt([...q.querySelectorAll('.answer,.answer-tit')].find(visible));
+    const letters = norm(result)
+      .match(/(?:正确答案|参考答案)[:为]?([A-H、,，]+)/i)?.[1]
+      ?.toUpperCase()
+      .match(/[A-H]/g);
+    if (ok || error || letters) {
+      if (!answeredAt) {
+        answeredAt = now;
+        const saved = letters
+          ? letters.map((x) => choices[x.charCodeAt(0) - 65])
+          : ok
+            ? choices.filter((_, i) => selected(items[i]))
+            : [];
+        if (el('remember').checked && safe && saved.length && saved.every(Boolean)) {
+          bank.set(sig, saved);
+          try {
+            localStorage.setItem(bankId, JSON.stringify([...bank].slice(-250)));
+          } catch {
+            say('无法保存反馈，请检查本地存储');
+          }
+        } else if (error) bank.delete(sig);
+      }
+      say('弹题已作答 · 等待继续播放');
+      el('hint').textContent = '请关闭弹题，视频将从原处继续';
+      const next = btn(q, /^(下一题|继续学习|继续播放|关闭)$/);
+      const multi = q.querySelectorAll('.el-pager li,.topic-number li').length > 1;
+      if (
+        !mini &&
+        el('auto').checked &&
+        !manual &&
+        !closing &&
+        now - answeredAt > 2500 &&
+        next &&
+        (!multi || norm(txt(next)) === '下一题')
+      ) {
+        closing = true;
+        next.click();
+      }
+      return;
+    }
+    const match = safe && bank.get(sig);
+    if (!match || !match.length || !match.every((x) => choices.includes(x))) {
+      el('hint').textContent = '完成并关闭弹题后自动续播';
+      return;
+    }
+    const ref = choices
+      .map((x, i) => (match.includes(x) ? String.fromCharCode(65 + i) + ' ' + x : ''))
+      .filter(Boolean)
+      .join('、');
+    say('参考答案 · ' + ref);
+    el('hint').textContent = '请点选并关闭弹题，视频将继续播放';
+    if (mini || !el('auto').checked || manual || now - quizAt < 1100) return;
+    if (!tried) {
+      if (items.some(selected)) {
+        manual = true;
+        return;
+      }
+      tried = 'choosing';
+      for (const [i, x] of items.entries())
+        if (match.includes(choices[i]) && q.isConnected && visible(q))
+          (x.querySelector('.topic-option') || x).dispatchEvent(
+            new MouseEvent('click', { bubbles: true, cancelable: true, view: window }),
+          );
+      say('已按题干和选项匹配，等待页面反馈');
+      return;
+    }
+    if (
+      tried === 'choosing' &&
+      now - quizAt > 1850 &&
+      items.every((x, i) => selected(x) === match.includes(choices[i]))
+    ) {
+      const submit = btn(q, /^(提交|提交答案|确定)$/);
+      if (submit) {
+        tried = 'sent';
+        submit.click();
+      }
+    }
+    el('hint').textContent = '若页面仍待确认，请检查选项后继续';
+  }
+  function tick() {
+    if (!host.isConnected) return;
+    host.hidden = !isTree();
+    if (host.hidden) {
+      if (running) stop('已退出本课程');
+      return;
+    }
+    const now = Date.now(),
+      id = current(),
+      v = playEl();
+    if (now - lastReport > 1700) {
+      const list = rows(),
+        row = list.find((r) => key(r) === id);
+      const rate = complete(row) ? '已完成' : txt(row?.querySelector('.progress-num'));
+      el('info').textContent =
+        '目录 ' +
+        list.length +
+        ' 节 · 已完成 ' +
+        list.filter(complete).length +
+        ' 节' +
+        (rate ? ' · 本节 ' + rate : '');
+      lastReport = now;
+    }
+    if (!running) return;
+    const q = quiz();
+    if (other()) return stop('请先处理验证或其他弹窗，再开始连播', true);
+    if (q) return handleQuiz(q, now);
+    if (quizAt) {
+      clearQuiz();
+      resume = now + 600;
+      pauseAt = 0;
+      say('弹题已关闭，即将续播');
+    }
+    if (target) {
+      if (now > until) return stop('下一节未加载，请检查课程限制或网络');
+      if (id && id !== target && id !== unit) return stop('已手动切换，请重新开始');
+      if (id === target && v && !v.ended && v.readyState >= 1) attach(v);
+      return;
+    }
+    if (video?.ended && !ended) {
+      ended = now;
+      say('本节播完，等待进度更新…');
+    }
+    if (ended && id && id !== unit && v && !v.ended && v.readyState >= 1) {
+      seen.add(unit);
+      if (seen.has(id)) return stop('平台切回已播单元，连播已停止');
+      attach(v);
+      return;
+    }
+    if (ended && now - ended > 4200) {
+      const list = rows(),
+        idx = list.findIndex((r) => key(r) === unit);
+      if (idx < 0) return stop('目录发生变化，请重新开始');
+      seen.add(unit);
+      const next = list
+        .slice(idx + 1)
+        .concat(list.slice(0, idx))
+        .find((r) => key(r) && !seen.has(key(r)) && !complete(r) && !locked(r));
+      if (!next) return stop('本轮播放结束，请核对目录的完成标记');
+      if (mini || !el('advance').checked) {
+        say(mini ? '本节已结束，请在小窗点「下一节」' : '本节已结束，请在目录点选 ' + key(next));
+        el('hint').textContent = '等平台切换或手动点选后继续播放';
+        return;
+      }
+      target = key(next);
+      until = now + 30000;
+      ended = 0;
+      op++;
+      waitPlay = false;
+      say('切换到 ' + target + ' …');
+      next.click();
+      return;
+    }
+    if (ended) return;
+    if (!id || id !== unit || !v || v !== video) {
+      transition = transition || now;
+      if (now - transition > 2800) stop('播放器或章节已切换，请重新开始');
+      return;
+    }
+    transition = 0;
+    if (video.error) return stop('播放器报错，请检查网络');
+    if (waitPlay && now > until) return stop('浏览器限制了自动播放，请点视频后重试');
+    if (resume && now >= resume) {
+      resume = 0;
+      pauseAt = 0;
+      if (video.paused) play();
+      else say('正在播放 · ' + unit);
+    } else if (!resume && pauseAt && now - pauseAt >= 1100) {
+      if (!video.paused) {
+        pauseAt = 0;
+        return;
+      }
+      if (el('bg').checked && Math.abs(pauseAt - blur) < 2200 && pauseAt - input > 500) {
+        blur = 0;
+        play();
+      } else stop('已暂停，点「开始连播」继续');
+    }
+  }
+  const lost = () => {
+    if (running && !target && !quizAt && !pauseAt) blur = Date.now();
+  };
+  window.addEventListener('blur', lost, { signal });
+  window.addEventListener('focus', lost, { signal });
+  document.addEventListener('visibilitychange', lost, { signal });
+  for (const type of ['pointerdown', 'keydown'])
+    document.addEventListener(
+      type,
+      (e) => {
+        if (!e.isTrusted || e.target === host) return;
+        if (e.target.closest?.('#playTopic-dialog')) manual = true;
+        if (type === 'pointerdown' || [' ', 'k', 'K', 'MediaPlayPause', 'MediaPause'].includes(e.key))
+          input = Date.now();
+      },
+      { capture: true, signal },
+    );
+  document.addEventListener(
+    'pause',
+    (e) => {
+      if (running && e.target === video && !target && !quizAt && !video.ended && video.paused)
+        pauseAt = Date.now();
+    },
+    { capture: true, signal },
+  );
+  document.addEventListener(
+    'ended',
+    (e) => {
+      if (running && e.target === video && !target) {
+        ended = Date.now();
+        pauseAt = 0;
+        say('本节播完，等待进度更新…');
+      }
+    },
+    { capture: true, signal },
+  );
+  el('go').onclick = () => {
+    if (running) return stop('已停止连播', true);
+    if (!isTree() || !playEl() || !current() || !rows().length)
+      return say('等待视频和目录加载后再点开始');
+    if (other()) return say('请先处理页面提示');
+    running = true;
+    seen.clear();
+    el('go').textContent = '停止连播';
+    attach(playEl());
+    tick();
+  };
+  // Keep the course player in place. Document PiP paints only the visible frame.
+  let mini = null;
+  function setupMini(w) {
+    const d = w.document,
+      by = (id) => d.getElementById(id);
+    d.title = '互动小窗 · 智慧树';
+    d.documentElement.lang = 'zh-CN';
+    const style = d.createElement('style');
+    style.textContent = pipStyle;
+    d.head.append(style);
+    d.body.innerHTML = `<main id="stage"><canvas id="screen"></canvas><div id="notice" hidden></div>
+        <section id="sheet" hidden><div id="tag">随堂练习</div><div id="slot"></div></section></main>
+        <div id="meter"><div id="elapsed"></div></div>
+        <footer id="tools"><button id="toggle">播放</button><button id="sound">静音</button>
+        <div id="details"><strong id="lesson"></strong><span id="clock"></span></div>
+        <button id="back" title="关闭小窗并返回课程">回课程</button>
+        <div id="next" role="button" tabindex="0" aria-label="下一个视频"><span id="label">下一节 ▸</span></div></footer>`;
+    const canvas = by('screen'),
+      ctx = canvas.getContext('2d', { alpha: false });
+    let row = null,
+      mark = null,
+      dialog = null,
+      anchor = null,
+      wrapper = null,
+      frame = 0,
+      lastV = null,
+      lastTime = -1;
+    let pending = '',
+      from = '',
+      limit = 0,
+      warning = '',
+      closed = false,
+      hadQuiz = false,
+      lastDraw = 0;
+    const set = (id, s) => {
+      if (by(id).textContent !== s) by(id).textContent = s;
+    };
+    const stamp = (t) =>
+      Number.isFinite(t)
+        ? Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0')
+        : '--:--';
+    function restoreRow() {
+      if (!row) return;
+      if (mark?.isConnected) mark.replaceWith(row);
+      else row.remove();
+      row = mark = null;
+    }
+    function restoreDialog() {
+      if (!dialog) return;
+      dialog.querySelectorAll('[data-on]').forEach((e) => e.removeAttribute('data-on'));
+      if (anchor?.parentNode && dialog.parentNode === by('slot')) anchor.replaceWith(dialog);
+      else anchor?.remove();
+      by('slot').replaceChildren();
+      dialog = anchor = wrapper = null;
+    }
+    function dispose() {
+      if (closed) return;
+      closed = true;
+      w.cancelAnimationFrame(frame);
+      w.clearInterval(syncId);
+      restoreDialog();
+      restoreRow();
+      mini = null;
+      el('pip').textContent = '互动小窗';
+    }
+    function back() {
+      dispose();
+      window.focus();
+      w.close();
+    }
+    function paint(ts) {
+      if (closed || w.closed) return;
+      frame = w.requestAnimationFrame(paint);
+      if (ts - lastDraw < 32 || dialog) return;
+      const v = playEl();
+      if (!v || v.readyState < 2 || !v.videoWidth || (v === lastV && lastTime === v.currentTime)) return;
+      lastDraw = ts;
+      lastTime = v.currentTime;
+      lastV = v;
+      const width = Math.min(1280, v.videoWidth),
+        height = Math.round((width * v.videoHeight) / v.videoWidth);
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+      try {
+        ctx.drawImage(v, 0, 0, width, height);
+      } catch {
+        warning = '此视频无法在小窗显示，请返回课程';
+      }
+    }
+    // Keep the site's own question nodes and handlers. Restore them on pagehide.
+    function showQuestion(q) {
+      if (wrapper !== q || !anchor?.isConnected || !dialog?.isConnected) restoreDialog();
+      if (!dialog && q) {
+        const source = q.querySelector('.el-dialog');
+        if (source) {
+          anchor = document.createComment('互动小窗');
+          source.before(anchor);
+          wrapper = q;
+          dialog = source;
+          by('slot').append(source);
+          by('sheet').scrollTop = 0;
+        }
+      }
+      by('sheet').hidden = !dialog;
+      if (dialog) {
+        dialog.querySelectorAll('.topic-item').forEach((e) => e.toggleAttribute('data-on', selected(e)));
+        const msg = el('msg').textContent;
+        set(
+          'tag',
+          msg.startsWith('参考答案') || msg.startsWith('弹题已作答') ? msg : '随堂练习 · 请在此作答',
+        );
+      }
+    }
+    // Put the actual next catalog entry in the window and return it before the site's click handler.
+    function mountNext(next) {
+      if (next === row) return;
+      restoreRow();
+      if (!next) return;
+      row = next;
+      mark = next.cloneNode(true);
+      mark.querySelectorAll('[id]').forEach((e) => e.removeAttribute('id'));
+      mark.removeAttribute('id');
+      mark.title = '已移至互动小窗，点击还原到目录';
+      mark.addEventListener(
+        'click',
+        (e) => {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          back();
+        },
+        true,
+      );
+      row.replaceWith(mark);
+      by('next').append(row);
+    }
+    by('next').addEventListener(
+      'click',
+      (e) => {
+        if (
+          !row ||
+          !row.contains(e.target) ||
+          !isTree() ||
+          quiz() ||
+          other() ||
+          locked(row) ||
+          !mark?.isConnected
+        ) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          return;
+        }
+        from = current();
+        pending = key(row);
+        limit = Date.now() + 9000;
+        warning = '';
+        restoreRow();
+        set('label', '切换中…');
+        by('next').setAttribute('aria-disabled', 'true');
+        if (running) {
+          target = pending;
+          until = limit + 3000;
+          ended = 0;
+          op++;
+          waitPlay = false;
+          pauseAt = resume = 0;
+        }
+      },
+      true,
+    );
+    by('next').onkeydown = (e) => {
+      if (row && ['Enter', ' '].includes(e.key)) {
+        e.preventDefault();
+        const item = row;
+        back();
+        item.scrollIntoView({ block: 'center' });
+      }
+    };
+    function sync() {
+      if (closed) return;
+      if (w.closed || !host.isConnected || !isTree()) {
+        dispose();
+        if (!w.closed) w.close();
+        return;
+      }
+      const v = playEl(),
+        id = current(),
+        blocked = other(),
+        q = quiz();
+      if (pending && id === pending && v && !v.ended && v.readyState >= 1) {
+        pending = '';
+        warning = '';
+        if (!running && !q && !blocked && v.paused)
+          v.play().catch(() => {
+            warning = '请点击播放';
+          });
+      } else if (pending && Date.now() > limit) {
+        warning = '切换未完成，请回课程查看目录';
+        pending = '';
+      }
+      if (id && id !== from && !pending && warning.startsWith('切换')) warning = '';
+      showQuestion(!blocked && q && practice(q) ? (q === dialog ? wrapper : q) : null);
+      if (q) hadQuiz = true;
+      if (!q && !blocked && hadQuiz && v) {
+        hadQuiz = false;
+        if (!running && v.paused && !v.ended)
+          v.play().catch(() => {
+            warning = '请点击播放';
+          });
+      }
+      if (mark && !mark.isConnected) restoreRow();
+      const list = rows(),
+        i = list.findIndex((r) => key(r) === id);
+      const candidate = i < 0 ? null : list.slice(i + 1).find((r) => key(r) && !locked(r));
+      const next = blocked || q || pending ? null : candidate === mark ? row : candidate || null;
+      mountNext(next);
+      by('next').setAttribute('aria-disabled', String(!row));
+      by('next').tabIndex = row ? 0 : -1;
+      by('next').dataset.unit = key(row);
+      by('next').title = row
+        ? '下一节 · ' + key(row) + ' ' + txt(row.querySelector('.catalogue_title'))
+        : '';
+      set('label', pending ? '切换中…' : !candidate && i >= 0 ? '已到末节' : '下一节 ▸');
+      const disabled = !!(blocked || q || pending || !v);
+      by('toggle').disabled = disabled;
+      by('sound').disabled = !v;
+      set('toggle', v?.ended ? '重播' : v?.paused ? '播放' : '暂停');
+      set('sound', v?.muted ? '开声音' : '静音');
+      const name = id + ' ' + txt(list[i]?.querySelector('.catalogue_title'));
+      set('lesson', name);
+      by('lesson').title = name;
+      set('clock', stamp(v?.currentTime) + ' / ' + stamp(v?.duration));
+      by('elapsed').style.width = (v?.duration ? (100 * v.currentTime) / v.duration : 0) + '%';
+      const note = blocked
+        ? '请回课程处理页面提示'
+        : q && !dialog
+          ? '请回课程完成当前题目'
+          : pending
+            ? '正在切换到 ' + pending
+            : warning || (!v ? '正在加载视频…' : '');
+      set('notice', note);
+      by('notice').hidden = !note || !!dialog;
+    }
+    by('back').onclick = back;
+    by('sheet').addEventListener(
+      'pointerdown',
+      () => {
+        manual = true;
+      },
+      true,
+    );
+    by('toggle').onclick = () => {
+      const v = playEl();
+      if (!v || other() || quiz()) return;
+      input = Date.now();
+      warning = '';
+      if (v.paused || v.ended) {
+        ended = 0;
+        pauseAt = 0;
+        v.play().catch(() => {
+          warning = '请回课程启动播放';
+        });
+      } else {
+        if (running) stop('已暂停，点「开始连播」继续');
+        v.pause();
+      }
+      sync();
+    };
+    by('sound').onclick = () => {
+      const v = playEl();
+      if (v) v.muted = !v.muted;
+      sync();
+    };
+    w.addEventListener('pagehide', dispose, { once: true });
+    const syncId = w.setInterval(sync, 300);
+    mini = { w, back, question: (q) => (q === wrapper && dialog ? dialog : q) };
+    el('pip').textContent = '关闭小窗';
+    sync();
+    frame = w.requestAnimationFrame(paint);
+  }
+  el('pip').onclick = async () => {
+    if (mini) return mini.back();
+    if (!window.documentPictureInPicture)
+      return say('当前浏览器不支持互动小窗，请用桌面 Chrome 或普通画中画');
+    if (!playEl()) return say('请等待课程播放器加载');
+    if (document.pictureInPictureElement) {
+      await document.exitPictureInPicture().catch(() => {});
+      return say('已退出普通画中画，请再点一次「互动小窗」');
+    }
+    let w;
+    try {
+      w = await window.documentPictureInPicture.requestWindow({ width: 560, height: 385 });
+      setupMini(w);
+    } catch {
+      w?.close();
+      say('无法打开互动小窗，请在 Chrome 课程页中重试');
+    }
+  };
+  el('native').onclick = async () => {
+    if (mini) return mini.back();
+    try {
+      if (document.pictureInPictureElement) await document.exitPictureInPicture();
+      else await playEl().requestPictureInPicture();
+    } catch {
+      say('此视频暂不支持普通画中画');
+    }
+  };
+
+  window.addEventListener('pagehide', () => mini?.w.close(), { signal });
+  el('copy').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(copyText);
+      el('hint').textContent = '已复制当前题目和选项';
+    } catch {
+      el('hint').textContent = '浏览器未允许复制，请直接查看题面';
+    }
+  };
+  el('mini').onclick = () => {
+    const sec = root.querySelector('section');
+    sec.hidden = !sec.hidden;
+    el('mini').textContent = sec.hidden ? '展开' : '收起';
+  };
+  const timer = setInterval(tick, 450);
+  signal.addEventListener(
+    'abort',
+    () => {
+      clearInterval(timer);
+      stop('已离开本课程');
+      mini?.back();
+      host.remove();
+    },
+    { once: true },
+  );
+  tick();
+}

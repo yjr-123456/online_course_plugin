@@ -1,0 +1,21 @@
+{
+  "name": "course-pip",
+  "version": "2.4.0",
+  "description": "智慧树互动小窗和雨课堂视频连播用户脚本",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "check": "node tools/build.mjs --check",
+    "test": "npm run check && node --test tests/course.test.mjs",
+    "release": "npm test && node tools/release.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "playwright": "1.57.0"
+  }
+}
