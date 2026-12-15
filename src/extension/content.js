@@ -2,16 +2,29 @@ import { getRoute } from '../routes.js';
 import { mountTree } from '../zhihuishu.js';
 import { validateQuestion } from './deepseek.js';
 
-function connect(signal, status) {
+function connect(signal, status, onMode) {
   let mode = 'off',
     nonce = '',
     entry = null,
     activeQuestion = '',
     observed = 0,
-    retries = 0;
-  const label = () => ({ auto: '自动作答', retry: '作答并重试', suggest: '仅建议' })[mode] || '关闭';
+    retries = 0,
+    running = false,
+    left = null;
+  const label = () =>
+    ({ auto: '自动作答', retry: '作答并重试', suggest: '仅建议' })[mode] || '关闭';
   const setStatus = () =>
-    status('DeepSeek · ' + label() + (mode === 'off' ? '（点扩展图标设置）' : ' · 需开始连播'));
+    status(
+      'DeepSeek · ' +
+        label() +
+        (mode === 'off'
+          ? '（点扩展图标设置）'
+          : !running
+            ? ' · 需开始连播'
+            : left === null
+              ? ' · 已就绪'
+              : ' · 剩余 ' + left + ' 次'),
+    );
   const send = (message) => chrome.runtime.sendMessage({ ...message, nonce });
   const reset = () => {
     entry = null;
@@ -26,8 +39,10 @@ function connect(signal, status) {
       reset();
       mode = m.mode;
       nonce = m.nonce;
+      left = null;
       setStatus();
       respond(true);
+      onMode?.();
     }
   }
   chrome.runtime.onMessage.addListener(onMessage);
@@ -58,8 +73,10 @@ function connect(signal, status) {
         .then((reply) => {
           if (signal.aborted || request !== entry) return;
           request.reply = reply || { error: '未收到答复，请重新启用' };
-          if (Number.isInteger(reply?.left))
-            status('DeepSeek · ' + label() + ' · 剩余 ' + reply.left + ' 次');
+          if (Number.isInteger(reply?.left)) {
+            left = reply.left;
+            setStatus();
+          }
         })
         .catch(() => {
           if (request === entry) request.reply = { error: '扩展连接已断开，请刷新' };
@@ -90,6 +107,10 @@ function connect(signal, status) {
   return {
     resolve,
     reset,
+    setRunning(value) {
+      running = value;
+      setStatus();
+    },
     auto: () => mode === 'auto' || mode === 'retry',
     retrying: () => mode === 'retry',
     enabled: () => mode !== 'off',

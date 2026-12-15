@@ -77,7 +77,8 @@ test('仅在已授权的互动小窗逐步作答，答错重试，答对才关�
           row.querySelector('svg').classList.add('active');
           if (multi && !i) return;
           if (i) {
-            feedback.innerHTML = '<div class="answer">正确答案：' + (multi ? 'A,B' : 'B') + '</div>';
+            feedback.innerHTML =
+              '<div class="answer">正确答案：' + (multi ? 'A,B' : 'B') + '</div>';
           } else {
             feedback.innerHTML =
               '<div class="error-answer-tips">回答错误</div>' +
@@ -118,12 +119,15 @@ test('仅在已授权的互动小窗逐步作答，答错重试，答对才关�
   }
   await mode('retry');
   await site.bringToFront();
-  await site.locator('#go').click();
   const [mini] = await Promise.all([context.waitForEvent('page'), site.locator('#pip').click()]);
+  await mini.getByText('停止连播').waitFor();
+  await site.getByText(/作答并重试 · 已就绪/).waitFor();
   const count = () => worker.evaluate(() => self.sent.length);
   const check = async (name, sequence) => {
     await site.evaluate((m) => window.show(m), name);
-    await site.waitForFunction((n) => window.actions.length >= n, sequence.length, { timeout: 18000 });
+    await site.waitForFunction((n) => window.actions.length >= n, sequence.length, {
+      timeout: 18000,
+    });
     assert.deepEqual(await site.evaluate(() => window.actions), sequence);
     if (sequence.at(-1) === 'close')
       await site.waitForFunction(() => !document.querySelector('video').paused);

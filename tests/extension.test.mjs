@@ -181,6 +181,34 @@ test('加载 MV3 扩展，验证建议、自动作答、限额、拒答和会话
     () => !document.querySelector('#playTopic-dialog') && !document.querySelector('video').paused,
   );
   assert.equal(await count(), 4);
+  // A small document PiP with an off-screen text-only choice and no submit button.
+  await mini.setViewportSize({ width: 285, height: 208 });
+  await configure('retry', 1);
+  await site.evaluate(() => {
+    window.show();
+    const dialog = document.querySelector('#playTopic-dialog .el-dialog');
+    const item = dialog.querySelector('.topic-item');
+    dialog.querySelector('.topic-list').style.marginTop = '400px';
+    item.querySelector('button').remove();
+    dialog.querySelector('.btn').remove();
+    window.textPicks = 0;
+    item.querySelector('.item-topic').onclick = (event) => {
+      const rect = event.target.getBoundingClientRect();
+      const sheet = event.target.ownerDocument.getElementById('sheet').getBoundingClientRect();
+      if (rect.top < sheet.top || rect.bottom > sheet.bottom) return;
+      window.textPicks++;
+      item.classList.add('active');
+      dialog
+        .querySelector('.topic-title')
+        .insertAdjacentHTML('afterbegin', '<span class="right">正确</span>');
+      dialog.insertAdjacentHTML('beforeend', '<div class="answer">正确答案：A</div>');
+    };
+  });
+  await mini.locator('.answer').waitFor();
+  await site.waitForFunction(
+    () => !document.querySelector('#playTopic-dialog') && !document.querySelector('video').paused,
+  );
+  assert.equal(await site.evaluate(() => window.textPicks), 1);
   await mini.close();
   await site.bringToFront();
   await configure('auto', 5);
@@ -199,7 +227,7 @@ test('加载 MV3 扩展，验证建议、自动作答、限额、拒答和会话
   await site.evaluate(() => window.showMulti('rows'));
   await site.getByText(/未找到可用的提交按钮/).waitFor({ timeout: 10500 });
   assert.deepEqual(await site.evaluate(() => window.actions), [0, 1, 2, 3, 4, 5]);
-  assert.equal(await count(), 7);
+  assert.equal(await count(), 8);
   await site.locator('.btn').click();
   await site.waitForFunction(() => !document.querySelector('video').paused);
   await site.evaluate(() => window.showMulti('native'));
@@ -223,7 +251,7 @@ test('加载 MV3 扩展，验证建议、自动作答、限额、拒答和会话
   await site.getByText(/提交后未读到答题结果/).waitFor({ timeout: 11000 });
   await site.waitForTimeout(1100);
   assert.equal(await site.evaluate(() => window.submits), 1);
-  assert.equal(await count(), 9);
+  assert.equal(await count(), 10);
   await site.locator('.btn').last().click();
   await site.waitForFunction(() => !document.querySelector('video').paused);
   await pop.locator('#clear').click();

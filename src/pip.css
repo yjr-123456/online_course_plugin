@@ -215,8 +215,7 @@ canvas {
   color: #bc3a25;
 }
 #sheet .el-dialog__footer {
-  position: sticky;
-  bottom: -12px;
+  position: static;
   background: #f6f9fc;
   padding: 8px 0 14px;
   text-align: center;
@@ -252,7 +251,7 @@ canvas {
   color: #087261;
   font-weight: bold;
   font-size: 13px;
-  padding: 9px 0 0;
+  padding: 6px 0;
 }
 @media (max-width: 420px) {
   #tools {
@@ -269,5 +268,59 @@ canvas {
   }
   #tools #sound {
     display: none;
+  }
+}
+
+#options {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  background: #102c40;
+  padding: 4px 7px 0;
+  font-size: 11px;
+  white-space: nowrap;
+  color: #b7d3df;
+}
+#options button {
+  color: white;
+  font: inherit;
+  cursor: pointer;
+  background: #244960;
+  border: 0;
+  border-radius: 5px;
+  padding: 2px 5px;
+}
+#options input {
+  vertical-align: middle;
+  accent-color: #83e7cb;
+}
+#options #ai {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #83e7cb;
+}
+
+@media (max-height: 320px) {
+  #sheet {
+    font-size: 13px;
+  }
+  #sheet .el-dialog__header p {
+    font-size: 11px;
+  }
+  #sheet .topic-item {
+    padding: 5px 8px;
+  }
+  #sheet .topic-title {
+    margin: 4px 0;
+  }
+  #sheet .el-dialog__footer {
+    padding: 4px 0;
+  }
+  #sheet .el-pagination:has(.el-pager li:only-child) {
+    display: none;
+  }
+  #tag {
+    font-size: 12px;
   }
 }

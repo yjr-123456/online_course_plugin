@@ -31,9 +31,15 @@ export function mountTree(course, signal, connectAI = null) {
   const aiStatus = document.createElement('small');
   aiStatus.style.color = '#83e7cb';
   if (connectAI) el('info').after(aiStatus);
-  const ai = connectAI?.(signal, (text) => {
-    aiStatus.textContent = text;
-  });
+  const ai = connectAI?.(
+    signal,
+    (text) => {
+      aiStatus.textContent = text;
+    },
+    () => {
+      if (mini && ai.auto() && !running) start();
+    },
+  );
   const txt = (e) => (e?.innerText || e?.textContent || '').trim();
   const visible = (e) =>
     !!(e && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
@@ -79,7 +85,9 @@ export function mountTree(course, signal, connectAI = null) {
     );
   const practice = (q) =>
     !!q &&
-    /不(会)?影响.{0,12}作业.{0,5}考试.{0,5}成绩/.test(norm(txt(q.querySelector('.el-dialog__header'))));
+    /不(会)?影响.{0,12}作业.{0,5}考试.{0,5}成绩/.test(
+      norm(txt(q.querySelector('.el-dialog__header'))),
+    );
   const bankId = 'course-pip:practice:v1:' + course;
   const bank = new Map();
   const signature = (title, choices) => JSON.stringify([title, choices.slice().sort()]);
@@ -121,7 +129,11 @@ export function mountTree(course, signal, connectAI = null) {
     const heading = q.querySelector('.title-tit') || q.querySelector('.topic-title');
     const list = q.querySelector('.topic-list');
     let content = heading;
-    if (heading && list && heading.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING) {
+    if (
+      heading &&
+      list &&
+      heading.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING
+    ) {
       const span = heading.ownerDocument.createRange();
       span.setStartBefore(heading);
       span.setEndBefore(list);
@@ -173,7 +185,9 @@ export function mountTree(course, signal, connectAI = null) {
       row.matches(active) ||
       !!row.querySelector(active) ||
       [...row.querySelectorAll('svg use')].some((u) => {
-        const symbol = (u.getAttribute('xlink:href') || u.getAttribute('href') || '').split('#').pop();
+        const symbol = (u.getAttribute('xlink:href') || u.getAttribute('href') || '')
+          .split('#')
+          .pop();
         return /xuanzhong/i.test(symbol) && !/(wei|bu|un)[_-]?xuanzhong/i.test(symbol);
       })
     );
@@ -186,6 +200,7 @@ export function mountTree(course, signal, connectAI = null) {
       row.querySelector(
         'button.topic-option,label.topic-option,.topic-option:not(svg):not([aria-hidden=true])',
       ) ||
+      row.querySelector('.item-topic') ||
       row;
     return control.closest(disabled) || typeof control.click !== 'function' ? null : control;
   }
@@ -201,7 +216,8 @@ export function mountTree(course, signal, connectAI = null) {
     const checked = items.flatMap((item, i) => (selected(item) ? [i] : []));
     const progress = checked.length + '/' + indices.length;
     const halt = (reason) => {
-      attempt.failure = reason + '（' + progress + '），请手动核对 ' + indices.map(letter).join('、');
+      attempt.failure =
+        reason + '（' + progress + '），请手动核对 ' + indices.map(letter).join('、');
       return attempt.failure;
     };
     if (attempt.submitted)
@@ -209,12 +225,19 @@ export function mountTree(course, signal, connectAI = null) {
     if (checked.some((i) => !expected.includes(i))) return halt('页面选项发生变化');
     if (checked.length !== sent) {
       const missing = expected.find((i) => !checked.includes(i));
-      return now - at < 1500 ? '等待页面确认 ' + letter(missing) : halt('未确认选中 ' + letter(missing));
+      return now - at < 1500
+        ? '等待页面确认 ' + letter(missing)
+        : halt('未确认选中 ' + letter(missing));
     }
     if (sent < indices.length) {
       const index = indices[sent];
       const control = choiceControl(items[index]);
       if (!control) return halt('选项 ' + letter(index) + ' 不可操作');
+      if (mini && items[index].ownerDocument === mini.w.document && attempt.revealed !== index) {
+        items[index].scrollIntoView({ block: 'center', behavior: 'instant' });
+        attempt.revealed = index;
+        return '正在定位选项 ' + letter(index);
+      }
       attempt.sent++;
       attempt.at = now;
       control.click();
@@ -223,7 +246,9 @@ export function mountTree(course, signal, connectAI = null) {
     const submit =
       btn(q, /^(提交|提交答案|确定|确认提交)$/) || btn(q, /^(提交|提交答案|确认提交)$/, ':scope');
     if (!submit)
-      return now - at < 2000 ? '已选中 ' + progress + '，等待提交按钮' : halt('未找到可用的提交按钮');
+      return now - at < 2000
+        ? '已选中 ' + progress + '，等待提交按钮'
+        : halt('未找到可用的提交按钮');
     attempt.submitted = true;
     attempt.at = now;
     submit.click();
@@ -270,6 +295,7 @@ export function mountTree(course, signal, connectAI = null) {
   }
   function stop(s, pause = false) {
     running = false;
+    ai?.setRunning(false);
     op++;
     waitPlay = false;
     target = '';
@@ -417,9 +443,10 @@ export function mountTree(course, signal, connectAI = null) {
       el('hint').textContent = '请关闭弹题，视频将从原处继续';
       const next = btn(q, /^(下一题|继续学习|继续播放|关闭)$/);
       const pages = [...q.querySelectorAll('.el-pager li,.topic-number li')].filter(visible);
-      const multi = pages.length > 1 && !pages.at(-1).matches('.active,.is-active,[aria-current=page]');
+      const multi =
+        pages.length > 1 && !pages.at(-1).matches('.active,.is-active,[aria-current=page]');
       if (
-        ((aiPicked && ai?.auto()) || (!mini && !ai?.enabled() && el('auto').checked)) &&
+        ((aiPicked && ai?.auto()) || (!ai?.enabled() && el('auto').checked)) &&
         !attempt?.failure &&
         !manual &&
         !closing &&
@@ -476,11 +503,13 @@ export function mountTree(course, signal, connectAI = null) {
       .map((x, i) => (match.includes(x) ? String.fromCharCode(65 + i) + ' ' + x : ''))
       .filter(Boolean)
       .join('、');
-    say((advice ? 'DeepSeek · ' : '参考答案 · ') + ref + (advice?.reason ? '　' + advice.reason : ''));
+    say(
+      (advice ? 'DeepSeek · ' : '参考答案 · ') + ref + (advice?.reason ? '　' + advice.reason : ''),
+    );
     el('hint').textContent = manual
       ? '已手动接管，本题停止自动操作'
       : '请点选并关闭弹题，视频将继续播放';
-    const allowAuto = ai?.enabled() ? ai.auto() && !advice?.error : !mini && el('auto').checked;
+    const allowAuto = ai?.enabled() ? ai.auto() && !advice?.error : el('auto').checked;
     if (!allowAuto || manual || now - quizAt < 1100 || current() !== unit || target) return;
     if (!attempt) {
       if (items.some(selected)) {
@@ -555,6 +584,17 @@ export function mountTree(course, signal, connectAI = null) {
       return;
     }
     if (ended && now - ended > 4200) {
+      if (mini) {
+        if (!el('advance').checked) {
+          say('本节已结束，等待 PipNext 或手动点下一节');
+          return;
+        }
+        if (v === video && v.ended && id === unit && !seen.has(unit)) {
+          if (mini.advance()) seen.add(unit);
+          else say('小窗没有可用的下一节，请核对目录');
+        }
+        return;
+      }
       const list = rows(),
         idx = list.findIndex((r) => key(r) === unit);
       if (idx < 0) return stop('目录发生变化，请重新开始');
@@ -564,8 +604,8 @@ export function mountTree(course, signal, connectAI = null) {
         .concat(list.slice(0, idx))
         .find((r) => key(r) && !seen.has(key(r)) && !complete(r) && !locked(r));
       if (!next) return stop('本轮播放结束，请核对目录的完成标记');
-      if (mini || !el('advance').checked) {
-        say(mini ? '本节已结束，请在小窗点「下一节」' : '本节已结束，请在目录点选 ' + key(next));
+      if (!el('advance').checked) {
+        say('本节已结束，请在目录点选 ' + key(next));
         el('hint').textContent = '等平台切换或手动点选后继续播放';
         return;
       }
@@ -615,7 +655,10 @@ export function mountTree(course, signal, connectAI = null) {
       (e) => {
         if (!e.isTrusted || e.target === host) return;
         if (e.target.closest?.('#playTopic-dialog')) manual = true;
-        if (type === 'pointerdown' || [' ', 'k', 'K', 'MediaPlayPause', 'MediaPause'].includes(e.key))
+        if (
+          type === 'pointerdown' ||
+          [' ', 'k', 'K', 'MediaPlayPause', 'MediaPause'].includes(e.key)
+        )
           input = Date.now();
       },
       { capture: true, signal },
@@ -639,17 +682,19 @@ export function mountTree(course, signal, connectAI = null) {
     },
     { capture: true, signal },
   );
-  el('go').onclick = () => {
-    if (running) return stop('已停止连播', true);
+  el('go').onclick = () => (running ? stop('已停止连播', true) : start());
+  function start() {
+    if (running) return;
     if (!isTree() || !playEl() || !current() || !rows().length)
       return say('等待视频和目录加载后再点开始');
     if (other()) return say('请先处理页面提示');
     running = true;
+    ai?.setRunning(true);
     seen.clear();
     el('go').textContent = '停止连播';
     attach(playEl());
     tick();
-  };
+  }
   // Keep the course player in place. Document PiP paints only the visible frame.
   let mini = null;
   function setupMini(w) {
@@ -663,6 +708,7 @@ export function mountTree(course, signal, connectAI = null) {
     d.body.innerHTML = `<main id="stage"><canvas id="screen"></canvas><div id="notice" hidden></div>
         <section id="sheet" hidden><div id="tag">随堂练习</div><div id="slot"></div></section></main>
         <div id="meter"><div id="elapsed"></div></div>
+        <div id="options"><button id="run"></button><label><input type="checkbox" id="advance">自动下一节</label><span id="ai"></span></div>
         <footer id="tools"><button id="toggle">播放</button><button id="sound">静音</button>
         <div id="details"><strong id="lesson"></strong><span id="clock"></span></div>
         <button id="back" title="关闭小窗并返回课程">回课程</button>
@@ -725,7 +771,8 @@ export function mountTree(course, signal, connectAI = null) {
       frame = w.requestAnimationFrame(paint);
       if (ts - lastDraw < 32 || dialog) return;
       const v = playEl();
-      if (!v || v.readyState < 2 || !v.videoWidth || (v === lastV && lastTime === v.currentTime)) return;
+      if (!v || v.readyState < 2 || !v.videoWidth || (v === lastV && lastTime === v.currentTime))
+        return;
       lastDraw = ts;
       lastTime = v.currentTime;
       lastV = v;
@@ -757,7 +804,9 @@ export function mountTree(course, signal, connectAI = null) {
       }
       by('sheet').hidden = !dialog;
       if (dialog) {
-        dialog.querySelectorAll('.topic-item').forEach((e) => e.toggleAttribute('data-on', selected(e)));
+        dialog
+          .querySelectorAll('.topic-item')
+          .forEach((e) => e.toggleAttribute('data-on', selected(e)));
         const msg = el('msg').textContent;
         set(
           'tag',
@@ -769,7 +818,11 @@ export function mountTree(course, signal, connectAI = null) {
                 (attempt && (!answeredAt || msg.startsWith('练习未答对'))
                   ? ' · ' + el('hint').textContent
                   : '')
-            : '随堂练习 · 请在此作答',
+            : !running
+              ? '连播未启动 · 点击下方「开始连播」'
+              : ai && !ai.enabled() && !el('auto').checked
+                ? 'DeepSeek 未启用 · 请点课程页的扩展图标设置'
+                : '随堂练习 · ' + el('hint').textContent,
         );
       }
     }
@@ -844,6 +897,20 @@ export function mountTree(course, signal, connectAI = null) {
         if (!w.closed) w.close();
         return;
       }
+      set('run', running ? '停止连播' : '开始连播');
+      by('advance').checked = el('advance').checked;
+      const mode = aiStatus.textContent.replace('DeepSeek · ', '').split(' · ')[0].split('（')[0];
+      set(
+        'ai',
+        ai?.enabled()
+          ? 'AI ' + mode
+          : el('auto').checked
+            ? '本地匹配'
+            : ai
+              ? 'AI 关闭'
+              : '手动作答',
+      );
+      by('ai').title = ai ? aiStatus.textContent : el('hint').textContent;
       const v = playEl(),
         id = current(),
         blocked = other(),
@@ -857,6 +924,7 @@ export function mountTree(course, signal, connectAI = null) {
           });
       } else if (pending && Date.now() > limit) {
         warning = '切换未完成，请回课程查看目录';
+        if (running && target === pending) stop(warning);
         pending = '';
       }
       if (id && id !== from && !pending && warning.startsWith('切换')) warning = '';
@@ -902,6 +970,12 @@ export function mountTree(course, signal, connectAI = null) {
       set('notice', note);
       by('notice').hidden = !note || !!dialog;
     }
+    by('run').onclick = () => el('go').click();
+    by('advance').onchange = () => {
+      el('advance').checked = by('advance').checked;
+      if (el('advance').checked && !running) start();
+    };
+    by('advance').title = '使用插件切换目录。运行 Windows 版 PipNext 时请关闭此项';
     by('back').onclick = back;
     for (const type of ['pointerdown', 'keydown'])
       by('sheet').addEventListener(
@@ -935,8 +1009,34 @@ export function mountTree(course, signal, connectAI = null) {
     };
     w.addEventListener('pagehide', dispose, { once: true });
     const syncId = w.setInterval(sync, 300);
-    mini = { w, back, question: (q) => (q === wrapper && dialog ? dialog : q) };
+    mini = {
+      w,
+      back,
+      question: (q) => (q === wrapper && dialog ? dialog : q),
+      advance() {
+        if (
+          closed ||
+          w.closed ||
+          pending ||
+          !row ||
+          !mark?.isConnected ||
+          !row.isConnected ||
+          !isTree() ||
+          quiz() ||
+          other() ||
+          locked(row)
+        )
+          return false;
+        const list = rows();
+        const i = list.findIndex((item) => key(item) === unit);
+        if (i < 0 || list.slice(i + 1).find((item) => key(item) && !locked(item)) !== mark)
+          return false;
+        row.click();
+        return true;
+      },
+    };
     el('pip').textContent = '关闭小窗';
+    if (!running && (ai?.auto() || el('advance').checked || el('auto').checked)) start();
     sync();
     frame = w.requestAnimationFrame(paint);
   }

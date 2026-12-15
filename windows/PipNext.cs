@@ -15,7 +15,7 @@ sealed class Frame {
     public string Lesson, Clock, Toggle;
     public bool Enabled, AtEnd;
     public Point Center;
-    public UI Button;
+    public UI Button, Sheet;
     public string Id { get { return Window + "|" + Lesson; } }
     public bool Ready { get { return Enabled && Toggle == "重播" && AtEnd; } }
 }
@@ -74,7 +74,7 @@ static class MonitorPip {
             next.Current.IsEnabled && !next.Current.IsOffscreen && toggle.Current.IsEnabled &&
             Child(stage,"sheet") == null && Child(stage,"notice") == null &&
             next.FindFirst(TreeScope.Children,new PropertyCondition(UI.ControlTypeProperty,ControlType.ListItem)) != null;
-        return new Frame { Window=hwnd, Button=next, Lesson=lesson, Clock=clock, Toggle=toggle.Current.Name,
+        return new Frame { Window=hwnd, Button=next, Sheet=toggle.Current.IsEnabled ? null : stage, Lesson=lesson, Clock=clock, Toggle=toggle.Current.Name,
             Enabled=available && lesson.Length>0, AtEnd=Finished(clock),
             Center=available ? new Point((int)(box.X+box.Width/2),(int)(box.Y+box.Height/2)) : Point.Empty };
     }
@@ -191,10 +191,83 @@ static class Mouse {
     }
 }
 
+
+// Use only the named accessibility controls in an explicitly ungraded practice sheet.
+sealed class Practice {
+    string handled="", waiting="";
+    static readonly Regex Hint = new Regex(@"^DeepSeek · ([A-H]) (.+?)　.* · 未确认选中 \1（0/1），请手动核对 \1$",RegexOptions.Singleline);
+    public static bool Matches(string hint,string option) {
+        var m=Hint.Match(hint);
+        return m.Success && Regex.Replace(option.Normalize(NormalizationForm.FormKC),@"\s","")==
+            m.Groups[1].Value+"."+Regex.Replace(m.Groups[2].Value.Normalize(NormalizationForm.FormKC),@"\s","");
+    }
+    static UI Named(UI root,string name) {
+        return root.FindFirst(TreeScope.Descendants,new PropertyCondition(UI.NameProperty,name));
+    }
+    public string Step(Frame f, Func<bool> cancelled) {
+        if (f==null || f.Sheet==null || f.Toggle!="播放") {
+            if(f!=null && f.Enabled && f.Toggle=="暂停") waiting="";
+            return null;
+        }
+        UI sheet=f.Sheet;
+        var dialog=Named(sheet,"弹题测验");
+        if(dialog==null || dialog.Current.ClassName!="el-dialog" ||
+            Named(dialog,"弹题是为了帮助同学们巩固知识点，不会影响到大家作业和考试的成绩。")==null ||
+            (Named(dialog,"【单选题】")==null && Named(dialog,"【判断题】")==null)) return null;
+        var tag=sheet.FindFirst(TreeScope.Descendants,new PropertyCondition(UI.ControlTypeProperty,ControlType.Text));
+        if(tag==null) return null;
+        var hint=tag.Current.Name.Trim();
+        var options=dialog.FindAll(TreeScope.Descendants,new PropertyCondition(UI.ClassNameProperty,"topic-item"));
+        if(options.Count<2 || options.Count>8) return null;
+        string id=f.Id+"|"+f.Clock;
+        UI pick=null;
+        foreach(UI item in options) {
+            if(item.Current.ControlType!=ControlType.ListItem) return null;
+            var label=item.Current.Name;
+            id+="|"+label;
+            if(Matches(hint,label)) {
+                if(pick!=null) return null;
+                pick=item;
+            }
+        }
+        if(cancelled() || !Mouse.Idle()) return "随堂练习 · 等待操作完成";
+        if(waiting==id && hint=="弹题已作答 · 等待继续播放" &&
+           Named(dialog,"正确")!=null && Named(dialog,"错误")==null) {
+            var buttons=dialog.FindAll(TreeScope.Descendants,new PropertyCondition(UI.ClassNameProperty,"btn"));
+            if(buttons.Count!=1 || Named(buttons[0],"关闭")==null || !buttons[0].Current.IsEnabled ||
+               cancelled()) return "随堂练习 · 已答对，请核对";
+            if(buttons[0].Current.IsOffscreen) {
+                ((ScrollItemPattern)buttons[0].GetCurrentPattern(ScrollItemPattern.Pattern)).ScrollIntoView();
+                return "随堂练习 · 已答对";
+            }
+            waiting="";
+            ((InvokePattern)buttons[0].GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+            if(Program.Monitor) Console.WriteLine(DateTime.Now.ToString("HH:mm:ss")+" practice=correct,close");
+            return "随堂练习 · 已答对，等待续播";
+        }
+        if(pick==null || id==handled || !pick.Current.IsEnabled ||
+            Named(dialog,"正确")!=null || Named(dialog,"错误")!=null || Named(dialog,"正确答案：")!=null)
+            return null;
+        object scroll;
+        if(pick.TryGetCurrentPattern(ScrollItemPattern.Pattern,out scroll))
+            ((ScrollItemPattern)scroll).ScrollIntoView();
+        if(cancelled() || pick.Current.IsOffscreen || !pick.Current.IsEnabled ||
+            tag.Current.Name.Trim()!=hint || !Matches(hint,pick.Current.Name)) return "请核对小窗练习";
+        var invoke=(InvokePattern)pick.GetCurrentPattern(InvokePattern.Pattern);
+        if(cancelled()) return null;
+        handled=waiting=id;
+        invoke.Invoke();
+        if(Program.Monitor) Console.WriteLine(DateTime.Now.ToString("HH:mm:ss")+" practice=selected,waiting");
+        return "随堂练习 · 等待页面判定";
+    }
+}
+
 sealed class Panel : Form {
     readonly Label status=new Label(), lesson=new Label();
     readonly Button pause=new Button();
     readonly Gate gate=new Gate();
+    readonly Practice practice=new Practice();
+    volatile bool help=Program.Help;
     readonly Stopwatch timer=Stopwatch.StartNew();
     volatile bool paused, closed;
     int revision;
@@ -220,7 +293,7 @@ sealed class Panel : Form {
         var hint=new Label{Text="仅在播完后移动鼠标单击一次，关闭本程序即可退出。",Font=new Font(Font.FontFamily,9)};
         hint.SetBounds(18,90,392,32);
         pause.SetBounds(19,132,135,39);
-        pause.Text="暂停自动切换";
+        pause.Text="暂停助手";
         pause.FlatStyle=FlatStyle.Flat;
         pause.FlatAppearance.BorderSize=0;
         pause.BackColor=Color.FromArgb(131,231,203);
@@ -228,10 +301,13 @@ sealed class Panel : Form {
         pause.Click+=delegate {
             paused=!paused;
             Interlocked.Increment(ref revision);
-            pause.Text=paused ? "继续自动切换" : "暂停自动切换";
+            pause.Text=paused ? "继续助手" : "暂停助手";
             status.Text=paused ? "已暂停自动切换" : "正在寻找互动小窗…";
         };
-        Controls.AddRange(new Control[]{status,lesson,hint,pause});
+        var assist=new CheckBox{Text="辅助非计分单选和判断",Checked=help,AutoSize=true};
+        assist.Location=new Point(168,140);
+        assist.CheckedChanged+=delegate {help=assist.Checked; Interlocked.Increment(ref revision);};
+        Controls.AddRange(new Control[]{status,lesson,hint,pause,assist});
         FormClosing+=delegate {closed=true;};
         Shown+=delegate {new Thread(Loop){IsBackground=true}.Start();};
     }
@@ -247,11 +323,13 @@ sealed class Panel : Form {
                 try {
                     var f=MonitorPip.Locate();
                     if (f!=null) detail=f.Lesson+"   "+f.Clock;
-                    if (once && f!=null) {
+                    if (Program.Monitor && f!=null) {
                         string state=f.Toggle+" enabled="+f.Enabled+" end="+f.Ready+" center="+f.Center;
                         if (state!=previous) {Console.WriteLine(DateTime.Now.ToString("HH:mm:ss")+" "+f.Clock+" "+state); previous=state;}
                     }
-                    if (gate.Due(f,timer.ElapsedMilliseconds,out msg)) {
+                    string practiceStatus=help ? practice.Step(f,()=>!help || paused || closed || version!=Volatile.Read(ref revision)) : null;
+                    if(practiceStatus!=null) {gate.Reset(); msg=practiceStatus;}
+                    else if (gate.Due(f,timer.ElapsedMilliseconds,out msg)) {
                         if (!Mouse.Idle()) msg="等待鼠标和键盘空闲";
                         else {
                             var latest=MonitorPip.Read(f.Window);
@@ -261,10 +339,9 @@ sealed class Panel : Form {
                                 if (sent.HasValue) {
                                     gate.Mark(latest);
                                     msg=sent.Value ? "已点击下一节" : "鼠标未能完成点击，请手动切换";
-                                    if (once) {
+                                    if (Program.Monitor) {
                                         Console.WriteLine(DateTime.Now.ToString("HH:mm:ss")+" click="+sent.Value+" "+latest.Clock+" "+latest.Center);
-                                        BeginInvoke((Action)Close);
-                                        return;
+                                        if (once) { BeginInvoke((Action)Close); return; }
                                     }
                                 } else msg="等待按钮可见、鼠标空闲";
                             }
@@ -283,9 +360,14 @@ sealed class Panel : Form {
 }
 
 static class Program {
+    public static bool Monitor, Help;
     [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr ctx);
     static void Check(bool ok,string label) {if(!ok) throw new Exception(label);}
     static void Test() {
+        string sample="DeepSeek · A 选项一　理由 · 未确认选中 A（0/1），请手动核对 A";
+        Check(Practice.Matches(sample,"A.选项一") && !Practice.Matches(sample,"B.选项一") &&
+          !Practice.Matches(sample,"A.选项二") && !Practice.Matches(sample.Replace("0/1","0/2"),"A.选项一") &&
+          !Practice.Matches("DeepSeek · A 选项一","A.选项一"),"practice");
         Check(Mouse.ValidLayout(),"native INPUT layout");
         string s;
         var g=new Gate();
@@ -311,7 +393,7 @@ static class Program {
         Check(!g.Due(a,25000,out s) && g.Due(a,27000,out s),"next");
         Check(MonitorPip.Finished("5:55 / 5:55") && !MonitorPip.Finished("5:54 / 5:55") &&
             !MonitorPip.Finished("0:00 / 0:00") && !MonitorPip.Finished("--:-- / --:--"),"clock");
-        Console.WriteLine("PASS: x64 INPUT, playback, pause, blocked, manual switch, moved button, delay, once, next, clock");
+        Console.WriteLine("PASS: practice, x64 INPUT, playback, pause, blocked, manual switch, moved button, delay, once, next, clock");
     }
     [STAThread]
     static int Main(string[] args) {
@@ -320,7 +402,9 @@ static class Program {
         Application.SetCompatibleTextRenderingDefault(false);
         if(args.Length>0) Console.SetOut(new System.IO.StreamWriter(Console.OpenStandardOutput(),new UTF8Encoding(false)){AutoFlush=true});
         bool once=args.Length==1 && args[0]=="--once";
-        if(args.Length!=0 && !once) {
+        Help=args.Length==1 && args[0]=="--practice";
+        Monitor=Help || once || (args.Length==1 && args[0]=="--monitor");
+        if(args.Length!=0 && !Monitor) {
             try {
                 if(args[0]=="--self-test") {Test(); return 0;}
                 if(args[0]!="--probe") return 2;

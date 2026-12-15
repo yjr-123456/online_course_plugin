@@ -35,7 +35,9 @@ async function fixture(t, url = tree, source = script) {
   });
   context.on('page', (page) => page.on('pageerror', (e) => errors.push(e.message)));
   // Fulfil every request locally. No platform account, video or network access is needed.
-  await context.route('**/*', (r) => r.fulfill({ body: html, contentType: 'text/html;charset=utf-8' }));
+  await context.route('**/*', (r) =>
+    r.fulfill({ body: html, contentType: 'text/html;charset=utf-8' }),
+  );
   const p = await context.newPage();
   p.setDefaultTimeout(7000);
   await p.goto(url);
@@ -126,7 +128,8 @@ test('书签重复点击只展开一个面板，切课后重置状态', async (t
   await p.locator('#remember').check();
   await p.evaluate(() => history.pushState({}, '', '?recruitAndCourseId=second'));
   await p.waitForFunction(
-    () => !document.querySelector('#course-pip-panel').shadowRoot.getElementById('remember').checked,
+    () =>
+      !document.querySelector('#course-pip-panel').shadowRoot.getElementById('remember').checked,
   );
   await p.evaluate(() => history.pushState({}, '', '/outside'));
   await p.locator('#course-pip-panel').waitFor({ state: 'detached' });
@@ -240,4 +243,43 @@ test('雨课堂跳过测验、锁定与已完成条目，遇到对话框暂停',
   );
   await p.waitForFunction(() => document.querySelector('video').paused);
   assert.equal(await p.locator('#go').innerText(), '开始连播');
+});
+
+test('小窗开启自动下一节后只在当前视频结束时切一次', async (t) => {
+  const p = await fixture(t);
+  const w = await openMini(p);
+  await w.locator('#advance').check();
+  await p.getByRole('button', { name: '停止连播' }).waitFor();
+  await p.waitForFunction(() => !document.querySelector('video').paused);
+  assert.equal(await p.locator('#advance').isChecked(), true);
+  await p.evaluate(() => {
+    window.n = 0;
+    window.original.addEventListener('click', () => window.n++);
+    Object.defineProperty(document.querySelector('video'), 'ended', { value: true });
+  });
+  await p.waitForFunction(() => window.n === 1, null, { timeout: 11000 });
+  await p.waitForFunction(() => !document.querySelector('video').paused);
+  await w.locator('#next[aria-disabled=true]').waitFor();
+  assert.equal(await p.locator('.current_play .hour').innerText(), '1.3');
+  assert.equal(await p.evaluate(() => window.n), 1);
+  await w.locator('#run').click();
+  await p.getByRole('button', { name: '开始连播' }).waitFor();
+});
+
+test('小窗可用已匹配的非计分练习，选项由原页面确认', async (t) => {
+  const p = await fixture(t);
+  await p.locator('#go').click();
+  await p.locator('#remember').check();
+  await p.evaluate(() => window.showQuiz());
+  await p.locator('.topic-option').first().click();
+  await p.waitForFunction(() => localStorage.length === 1);
+  await p.locator('.btn').click();
+  await p.waitForFunction(() => !document.querySelector('video').paused);
+  await p.locator('#auto').check();
+  const w = await openMini(p);
+  await p.evaluate(() => window.showQuiz());
+  await w.locator('.answer').waitFor();
+  await p.waitForFunction(
+    () => !document.querySelector('#playTopic-dialog') && !document.querySelector('video').paused,
+  );
 });

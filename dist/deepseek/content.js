@@ -14,13 +14,13 @@
   }
 
   // src/pip.css
-  var pip_default = "* {\n  box-sizing: border-box;\n}\nbody {\n  margin: 0;\n  background: #081723;\n  color: white;\n  font:\n    14px/1.5 'Microsoft YaHei',\n    sans-serif;\n  height: 100dvh;\n  display: flex;\n  flex-direction: column;\n}\n#stage {\n  position: relative;\n  min-height: 0;\n  flex: 1;\n  background: #05090e;\n}\ncanvas {\n  width: 100%;\n  height: 100%;\n  object-fit: contain;\n  display: block;\n}\n[hidden] {\n  display: none !important;\n}\n#notice {\n  position: absolute;\n  inset: 0;\n  display: grid;\n  place-items: center;\n  background: #0c2134df;\n  text-align: center;\n  padding: 12px;\n}\n#tools {\n  background: #102c40;\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  padding: 9px 10px;\n  flex-wrap: wrap;\n}\n#details {\n  min-width: 74px;\n  flex: 1;\n  overflow: hidden;\n}\n#details > * {\n  display: block;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n#clock {\n  font-size: 12px;\n  color: #b7d3df;\n  font-variant-numeric: tabular-nums;\n}\n#tools button,\n#next {\n  background: #244960;\n  color: white;\n  cursor: pointer;\n  border: 0;\n  font: inherit;\n  border-radius: 8px;\n  padding: 7px 10px;\n  white-space: nowrap;\n}\n#tools button:hover,\n#next:hover {\n  filter: brightness(1.15);\n}\n#tools button:disabled,\n#next[aria-disabled='true'] {\n  opacity: 0.55;\n  cursor: default;\n}\n#next {\n  position: relative;\n  background: #83e7cb;\n  color: #092c38;\n  font-weight: bold;\n  overflow: hidden;\n}\n#next > li {\n  position: absolute !important;\n  inset: 0 !important;\n  opacity: 0 !important;\n  display: block !important;\n  overflow: hidden !important;\n  cursor: pointer;\n  list-style: none;\n  width: 100% !important;\n  height: 100% !important;\n}\n#next > li * {\n  pointer-events: none;\n}\n#meter {\n  height: 3px;\n  flex: none;\n  background: #284558;\n}\n#elapsed {\n  background: #6de0c2;\n  height: 100%;\n  width: 0;\n}\n#sheet {\n  position: absolute;\n  inset: 0;\n  overflow: auto;\n  background: #f6f9fc;\n  color: #163247;\n  padding: 0 14px 12px;\n  overflow-wrap: anywhere;\n  font-size: 15px;\n}\n#sheet .el-dialog {\n  width: auto !important;\n  margin: 0 !important;\n  position: static !important;\n  height: auto !important;\n  transform: none !important;\n}\n#sheet .el-dialog__header {\n  padding: 10px 0 0;\n}\n#sheet .el-dialog__header > * {\n  margin: 0;\n}\n#sheet .el-dialog__header p {\n  font-size: 12px;\n  color: #506979;\n}\n#sheet .el-dialog__header h4,\n#sheet .el-dialog__headerbtn,\n#sheet .el-scrollbar__bar {\n  display: none;\n}\n#sheet .el-scrollbar,\n#sheet .el-scrollbar__wrap,\n#sheet .el-dialog__body,\n#sheet .radio {\n  height: auto !important;\n  max-height: none !important;\n  overflow: visible !important;\n  margin: 0 !important;\n  padding: 0 !important;\n}\n#sheet .topic-title {\n  font-weight: bold;\n}\n#sheet p {\n  margin: 6px 0;\n}\n#sheet img {\n  max-width: 100%;\n  height: auto;\n}\n#sheet .el-pagination,\n#sheet .el-pager,\n#sheet .dialog-footer {\n  display: flex;\n  gap: 6px;\n  align-items: center;\n  justify-content: center;\n}\n#sheet .el-pager,\n#sheet .topic-list {\n  list-style: none;\n  padding: 0;\n  margin: 8px 0;\n}\n#sheet .topic-item {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  cursor: pointer;\n  padding: 9px 12px;\n  border: 1px solid #d6e4eb;\n  background: white;\n  border-radius: 9px;\n  margin: 6px 0;\n}\n#sheet .topic-item:hover,\n#sheet .topic-item[data-on] {\n  border-color: #08927d;\n  background: #dff7f1;\n}\n#sheet svg.topic-option {\n  display: block;\n  width: 16px;\n  height: 16px;\n  border: 2px solid #9cb1ba;\n  border-radius: 50%;\n}\n#sheet [data-on] svg.topic-option {\n  background: #0a8c77;\n  border-color: #0a8c77;\n  box-shadow: inset 0 0 0 2px white;\n}\n#sheet .item-topic {\n  min-width: 0;\n}\n#sheet .right {\n  color: #007961;\n}\n#sheet .error {\n  color: #bc3a25;\n}\n#sheet .el-dialog__footer {\n  position: sticky;\n  bottom: -12px;\n  background: #f6f9fc;\n  padding: 8px 0 14px;\n  text-align: center;\n  display: flex;\n  justify-content: center;\n  gap: 9px;\n}\n#sheet button,\n#sheet .btn,\n#sheet .el-pager li {\n  border: 0;\n  border-radius: 7px;\n  font: inherit;\n  cursor: pointer;\n  padding: 5px 13px;\n  background: #176a7b;\n  color: white;\n  display: inline-block;\n}\n#sheet .btn-prev:before {\n  content: '‹';\n}\n#sheet .btn-next:before {\n  content: '›';\n}\n#sheet button:disabled {\n  opacity: 0.5;\n}\n#sheet .el-pager .active {\n  background: #064655;\n}\n#tag {\n  color: #087261;\n  font-weight: bold;\n  font-size: 13px;\n  padding: 9px 0 0;\n}\n@media (max-width: 420px) {\n  #tools {\n    gap: 5px;\n    padding: 6px;\n  }\n  #tools button,\n  #next {\n    padding: 6px 8px;\n    font-size: 13px;\n  }\n  #sheet {\n    padding: 0 9px 6px;\n  }\n  #tools #sound {\n    display: none;\n  }\n}\n";
+  var pip_default = "* {\n  box-sizing: border-box;\n}\nbody {\n  margin: 0;\n  background: #081723;\n  color: white;\n  font:\n    14px/1.5 'Microsoft YaHei',\n    sans-serif;\n  height: 100dvh;\n  display: flex;\n  flex-direction: column;\n}\n#stage {\n  position: relative;\n  min-height: 0;\n  flex: 1;\n  background: #05090e;\n}\ncanvas {\n  width: 100%;\n  height: 100%;\n  object-fit: contain;\n  display: block;\n}\n[hidden] {\n  display: none !important;\n}\n#notice {\n  position: absolute;\n  inset: 0;\n  display: grid;\n  place-items: center;\n  background: #0c2134df;\n  text-align: center;\n  padding: 12px;\n}\n#tools {\n  background: #102c40;\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  padding: 9px 10px;\n  flex-wrap: wrap;\n}\n#details {\n  min-width: 74px;\n  flex: 1;\n  overflow: hidden;\n}\n#details > * {\n  display: block;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n#clock {\n  font-size: 12px;\n  color: #b7d3df;\n  font-variant-numeric: tabular-nums;\n}\n#tools button,\n#next {\n  background: #244960;\n  color: white;\n  cursor: pointer;\n  border: 0;\n  font: inherit;\n  border-radius: 8px;\n  padding: 7px 10px;\n  white-space: nowrap;\n}\n#tools button:hover,\n#next:hover {\n  filter: brightness(1.15);\n}\n#tools button:disabled,\n#next[aria-disabled='true'] {\n  opacity: 0.55;\n  cursor: default;\n}\n#next {\n  position: relative;\n  background: #83e7cb;\n  color: #092c38;\n  font-weight: bold;\n  overflow: hidden;\n}\n#next > li {\n  position: absolute !important;\n  inset: 0 !important;\n  opacity: 0 !important;\n  display: block !important;\n  overflow: hidden !important;\n  cursor: pointer;\n  list-style: none;\n  width: 100% !important;\n  height: 100% !important;\n}\n#next > li * {\n  pointer-events: none;\n}\n#meter {\n  height: 3px;\n  flex: none;\n  background: #284558;\n}\n#elapsed {\n  background: #6de0c2;\n  height: 100%;\n  width: 0;\n}\n#sheet {\n  position: absolute;\n  inset: 0;\n  overflow: auto;\n  background: #f6f9fc;\n  color: #163247;\n  padding: 0 14px 12px;\n  overflow-wrap: anywhere;\n  font-size: 15px;\n}\n#sheet .el-dialog {\n  width: auto !important;\n  margin: 0 !important;\n  position: static !important;\n  height: auto !important;\n  transform: none !important;\n}\n#sheet .el-dialog__header {\n  padding: 10px 0 0;\n}\n#sheet .el-dialog__header > * {\n  margin: 0;\n}\n#sheet .el-dialog__header p {\n  font-size: 12px;\n  color: #506979;\n}\n#sheet .el-dialog__header h4,\n#sheet .el-dialog__headerbtn,\n#sheet .el-scrollbar__bar {\n  display: none;\n}\n#sheet .el-scrollbar,\n#sheet .el-scrollbar__wrap,\n#sheet .el-dialog__body,\n#sheet .radio {\n  height: auto !important;\n  max-height: none !important;\n  overflow: visible !important;\n  margin: 0 !important;\n  padding: 0 !important;\n}\n#sheet .topic-title {\n  font-weight: bold;\n}\n#sheet p {\n  margin: 6px 0;\n}\n#sheet img {\n  max-width: 100%;\n  height: auto;\n}\n#sheet .el-pagination,\n#sheet .el-pager,\n#sheet .dialog-footer {\n  display: flex;\n  gap: 6px;\n  align-items: center;\n  justify-content: center;\n}\n#sheet .el-pager,\n#sheet .topic-list {\n  list-style: none;\n  padding: 0;\n  margin: 8px 0;\n}\n#sheet .topic-item {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  cursor: pointer;\n  padding: 9px 12px;\n  border: 1px solid #d6e4eb;\n  background: white;\n  border-radius: 9px;\n  margin: 6px 0;\n}\n#sheet .topic-item:hover,\n#sheet .topic-item[data-on] {\n  border-color: #08927d;\n  background: #dff7f1;\n}\n#sheet svg.topic-option {\n  display: block;\n  width: 16px;\n  height: 16px;\n  border: 2px solid #9cb1ba;\n  border-radius: 50%;\n}\n#sheet [data-on] svg.topic-option {\n  background: #0a8c77;\n  border-color: #0a8c77;\n  box-shadow: inset 0 0 0 2px white;\n}\n#sheet .item-topic {\n  min-width: 0;\n}\n#sheet .right {\n  color: #007961;\n}\n#sheet .error {\n  color: #bc3a25;\n}\n#sheet .el-dialog__footer {\n  position: static;\n  background: #f6f9fc;\n  padding: 8px 0 14px;\n  text-align: center;\n  display: flex;\n  justify-content: center;\n  gap: 9px;\n}\n#sheet button,\n#sheet .btn,\n#sheet .el-pager li {\n  border: 0;\n  border-radius: 7px;\n  font: inherit;\n  cursor: pointer;\n  padding: 5px 13px;\n  background: #176a7b;\n  color: white;\n  display: inline-block;\n}\n#sheet .btn-prev:before {\n  content: '‹';\n}\n#sheet .btn-next:before {\n  content: '›';\n}\n#sheet button:disabled {\n  opacity: 0.5;\n}\n#sheet .el-pager .active {\n  background: #064655;\n}\n#tag {\n  color: #087261;\n  font-weight: bold;\n  font-size: 13px;\n  padding: 6px 0;\n}\n@media (max-width: 420px) {\n  #tools {\n    gap: 5px;\n    padding: 6px;\n  }\n  #tools button,\n  #next {\n    padding: 6px 8px;\n    font-size: 13px;\n  }\n  #sheet {\n    padding: 0 9px 6px;\n  }\n  #tools #sound {\n    display: none;\n  }\n}\n\n#options {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  gap: 4px;\n  background: #102c40;\n  padding: 4px 7px 0;\n  font-size: 11px;\n  white-space: nowrap;\n  color: #b7d3df;\n}\n#options button {\n  color: white;\n  font: inherit;\n  cursor: pointer;\n  background: #244960;\n  border: 0;\n  border-radius: 5px;\n  padding: 2px 5px;\n}\n#options input {\n  vertical-align: middle;\n  accent-color: #83e7cb;\n}\n#options #ai {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  color: #83e7cb;\n}\n\n@media (max-height: 320px) {\n  #sheet {\n    font-size: 13px;\n  }\n  #sheet .el-dialog__header p {\n    font-size: 11px;\n  }\n  #sheet .topic-item {\n    padding: 5px 8px;\n  }\n  #sheet .topic-title {\n    margin: 4px 0;\n  }\n  #sheet .el-dialog__footer {\n    padding: 4px 0;\n  }\n  #sheet .el-pagination:has(.el-pager li:only-child) {\n    display: none;\n  }\n  #tag {\n    font-size: 12px;\n  }\n}\n";
 
   // src/zhihuishu.js
   function mountTree(course2, signal, connectAI = null) {
     const isTree = () => !signal.aborted && new URLSearchParams(location.search).get("recruitAndCourseId") === course2;
     const host = document.createElement("div");
-    host.dataset.version = "2.6.0";
+    host.dataset.version = "2.6.1";
     host.id = "course-pip-panel";
     host.style.cssText = "position:fixed;left:12px;bottom:65px;z-index:2147483600";
     const root = host.attachShadow({ mode: "open" });
@@ -48,9 +48,15 @@
     const aiStatus = document.createElement("small");
     aiStatus.style.color = "#83e7cb";
     if (connectAI) el("info").after(aiStatus);
-    const ai = connectAI?.(signal, (text) => {
-      aiStatus.textContent = text;
-    });
+    const ai = connectAI?.(
+      signal,
+      (text) => {
+        aiStatus.textContent = text;
+      },
+      () => {
+        if (mini && ai.auto() && !running) start();
+      }
+    );
     const txt = (e) => (e?.innerText || e?.textContent || "").trim();
     const visible = (e) => !!(e && e.getClientRects().length && getComputedStyle(e).visibility !== "hidden");
     const norm = (s) => s.normalize("NFKC").replace(/\s+/g, "").trim();
@@ -78,7 +84,9 @@
     ].some(
       (x) => !x.closest("#playTopic-dialog.dialog-test") && visible(x) && x.clientWidth > 40 && x.clientHeight > 25
     );
-    const practice = (q) => !!q && /不(会)?影响.{0,12}作业.{0,5}考试.{0,5}成绩/.test(norm(txt(q.querySelector(".el-dialog__header"))));
+    const practice = (q) => !!q && /不(会)?影响.{0,12}作业.{0,5}考试.{0,5}成绩/.test(
+      norm(txt(q.querySelector(".el-dialog__header")))
+    );
     const bankId = "course-pip:practice:v1:" + course2;
     const bank = /* @__PURE__ */ new Map();
     const signature = (title, choices) => JSON.stringify([title, choices.slice().sort()]);
@@ -160,7 +168,7 @@
     function choiceControl(row) {
       const control = row.querySelector(inputSelector) || row.querySelector(roleSelector) || row.querySelector(
         "button.topic-option,label.topic-option,.topic-option:not(svg):not([aria-hidden=true])"
-      ) || row;
+      ) || row.querySelector(".item-topic") || row;
       return control.closest(disabled) || typeof control.click !== "function" ? null : control;
     }
     const btn = (q, pattern, scope = ".el-dialog__footer") => [...q.querySelectorAll(scope + " :is(.btn,button,[role=button])")].find(
@@ -188,6 +196,11 @@
         const index = indices[sent];
         const control = choiceControl(items[index]);
         if (!control) return halt("选项 " + letter(index) + " 不可操作");
+        if (mini && items[index].ownerDocument === mini.w.document && attempt2.revealed !== index) {
+          items[index].scrollIntoView({ block: "center", behavior: "instant" });
+          attempt2.revealed = index;
+          return "正在定位选项 " + letter(index);
+        }
         attempt2.sent++;
         attempt2.at = now;
         control.click();
@@ -223,6 +236,7 @@
     }
     function stop(s, pause = false) {
       running = false;
+      ai?.setRunning(false);
       op++;
       waitPlay = false;
       target = "";
@@ -350,7 +364,7 @@
         const next = btn(q, /^(下一题|继续学习|继续播放|关闭)$/);
         const pages = [...q.querySelectorAll(".el-pager li,.topic-number li")].filter(visible);
         const multi = pages.length > 1 && !pages.at(-1).matches(".active,.is-active,[aria-current=page]");
-        if ((aiPicked && ai?.auto() || !mini && !ai?.enabled() && el("auto").checked) && !attempt?.failure && !manual && !closing && now - answeredAt > 2500 && next && (!multi || norm(txt(next)) === "下一题")) {
+        if ((aiPicked && ai?.auto() || !ai?.enabled() && el("auto").checked) && !attempt?.failure && !manual && !closing && now - answeredAt > 2500 && next && (!multi || norm(txt(next)) === "下一题")) {
           closing = true;
           next.click();
         }
@@ -384,9 +398,11 @@
         return;
       }
       const ref = choices.map((x, i) => match.includes(x) ? String.fromCharCode(65 + i) + " " + x : "").filter(Boolean).join("、");
-      say((advice ? "DeepSeek · " : "参考答案 · ") + ref + (advice?.reason ? "　" + advice.reason : ""));
+      say(
+        (advice ? "DeepSeek · " : "参考答案 · ") + ref + (advice?.reason ? "　" + advice.reason : "")
+      );
       el("hint").textContent = manual ? "已手动接管，本题停止自动操作" : "请点选并关闭弹题，视频将继续播放";
-      const allowAuto = ai?.enabled() ? ai.auto() && !advice?.error : !mini && el("auto").checked;
+      const allowAuto = ai?.enabled() ? ai.auto() && !advice?.error : el("auto").checked;
       if (!allowAuto || manual || now - quizAt < 1100 || current() !== unit || target) return;
       if (!attempt) {
         if (items.some(selected)) {
@@ -452,13 +468,24 @@
         return;
       }
       if (ended && now - ended > 4200) {
+        if (mini) {
+          if (!el("advance").checked) {
+            say("本节已结束，等待 PipNext 或手动点下一节");
+            return;
+          }
+          if (v === video && v.ended && id === unit && !seen.has(unit)) {
+            if (mini.advance()) seen.add(unit);
+            else say("小窗没有可用的下一节，请核对目录");
+          }
+          return;
+        }
         const list = rows(), idx = list.findIndex((r) => key(r) === unit);
         if (idx < 0) return stop("目录发生变化，请重新开始");
         seen.add(unit);
         const next = list.slice(idx + 1).concat(list.slice(0, idx)).find((r) => key(r) && !seen.has(key(r)) && !complete(r) && !locked(r));
         if (!next) return stop("本轮播放结束，请核对目录的完成标记");
-        if (mini || !el("advance").checked) {
-          say(mini ? "本节已结束，请在小窗点「下一节」" : "本节已结束，请在目录点选 " + key(next));
+        if (!el("advance").checked) {
+          say("本节已结束，请在目录点选 " + key(next));
           el("hint").textContent = "等平台切换或手动点选后继续播放";
           return;
         }
@@ -532,17 +559,19 @@
       },
       { capture: true, signal }
     );
-    el("go").onclick = () => {
-      if (running) return stop("已停止连播", true);
+    el("go").onclick = () => running ? stop("已停止连播", true) : start();
+    function start() {
+      if (running) return;
       if (!isTree() || !playEl() || !current() || !rows().length)
         return say("等待视频和目录加载后再点开始");
       if (other()) return say("请先处理页面提示");
       running = true;
+      ai?.setRunning(true);
       seen.clear();
       el("go").textContent = "停止连播";
       attach(playEl());
       tick();
-    };
+    }
     let mini = null;
     function setupMini(w) {
       const d = w.document, by = (id) => d.getElementById(id);
@@ -554,6 +583,7 @@
       d.body.innerHTML = `<main id="stage"><canvas id="screen"></canvas><div id="notice" hidden></div>
         <section id="sheet" hidden><div id="tag">随堂练习</div><div id="slot"></div></section></main>
         <div id="meter"><div id="elapsed"></div></div>
+        <div id="options"><button id="run"></button><label><input type="checkbox" id="advance">自动下一节</label><span id="ai"></span></div>
         <footer id="tools"><button id="toggle">播放</button><button id="sound">静音</button>
         <div id="details"><strong id="lesson"></strong><span id="clock"></span></div>
         <button id="back" title="关闭小窗并返回课程">回课程</button>
@@ -599,7 +629,8 @@
         frame = w.requestAnimationFrame(paint);
         if (ts - lastDraw < 32 || dialog) return;
         const v = playEl();
-        if (!v || v.readyState < 2 || !v.videoWidth || v === lastV && lastTime === v.currentTime) return;
+        if (!v || v.readyState < 2 || !v.videoWidth || v === lastV && lastTime === v.currentTime)
+          return;
         lastDraw = ts;
         lastTime = v.currentTime;
         lastV = v;
@@ -633,7 +664,7 @@
           const msg = el("msg").textContent;
           set(
             "tag",
-            msg.startsWith("DeepSeek") || msg.startsWith("参考答案") || msg.startsWith("弹题已作答") || msg.startsWith("练习未答对") ? msg + (attempt && (!answeredAt || msg.startsWith("练习未答对")) ? " · " + el("hint").textContent : "") : "随堂练习 · 请在此作答"
+            msg.startsWith("DeepSeek") || msg.startsWith("参考答案") || msg.startsWith("弹题已作答") || msg.startsWith("练习未答对") ? msg + (attempt && (!answeredAt || msg.startsWith("练习未答对")) ? " · " + el("hint").textContent : "") : !running ? "连播未启动 · 点击下方「开始连播」" : ai && !ai.enabled() && !el("auto").checked ? "DeepSeek 未启用 · 请点课程页的扩展图标设置" : "随堂练习 · " + el("hint").textContent
           );
         }
       }
@@ -699,6 +730,14 @@
           if (!w.closed) w.close();
           return;
         }
+        set("run", running ? "停止连播" : "开始连播");
+        by("advance").checked = el("advance").checked;
+        const mode = aiStatus.textContent.replace("DeepSeek · ", "").split(" · ")[0].split("（")[0];
+        set(
+          "ai",
+          ai?.enabled() ? "AI " + mode : el("auto").checked ? "本地匹配" : ai ? "AI 关闭" : "手动作答"
+        );
+        by("ai").title = ai ? aiStatus.textContent : el("hint").textContent;
         const v = playEl(), id = current(), blocked = other(), q = quiz();
         if (pending && id === pending && v && !v.ended && v.readyState >= 1) {
           pending = "";
@@ -709,6 +748,7 @@
             });
         } else if (pending && Date.now() > limit) {
           warning = "切换未完成，请回课程查看目录";
+          if (running && target === pending) stop(warning);
           pending = "";
         }
         if (id && id !== from && !pending && warning.startsWith("切换")) warning = "";
@@ -745,6 +785,12 @@
         set("notice", note);
         by("notice").hidden = !note || !!dialog;
       }
+      by("run").onclick = () => el("go").click();
+      by("advance").onchange = () => {
+        el("advance").checked = by("advance").checked;
+        if (el("advance").checked && !running) start();
+      };
+      by("advance").title = "使用插件切换目录。运行 Windows 版 PipNext 时请关闭此项";
       by("back").onclick = back;
       for (const type of ["pointerdown", "keydown"])
         by("sheet").addEventListener(
@@ -778,8 +824,23 @@
       };
       w.addEventListener("pagehide", dispose, { once: true });
       const syncId = w.setInterval(sync, 300);
-      mini = { w, back, question: (q) => q === wrapper && dialog ? dialog : q };
+      mini = {
+        w,
+        back,
+        question: (q) => q === wrapper && dialog ? dialog : q,
+        advance() {
+          if (closed || w.closed || pending || !row || !mark?.isConnected || !row.isConnected || !isTree() || quiz() || other() || locked(row))
+            return false;
+          const list = rows();
+          const i = list.findIndex((item) => key(item) === unit);
+          if (i < 0 || list.slice(i + 1).find((item) => key(item) && !locked(item)) !== mark)
+            return false;
+          row.click();
+          return true;
+        }
+      };
       el("pip").textContent = "关闭小窗";
+      if (!running && (ai?.auto() || el("advance").checked || el("auto").checked)) start();
       sync();
       frame = w.requestAnimationFrame(paint);
     }
@@ -860,10 +921,12 @@
   }
 
   // src/extension/content.js
-  function connect(signal, status) {
-    let mode = "off", nonce = "", entry = null, activeQuestion = "", observed = 0, retries = 0;
+  function connect(signal, status, onMode) {
+    let mode = "off", nonce = "", entry = null, activeQuestion = "", observed = 0, retries = 0, running = false, left = null;
     const label = () => ({ auto: "自动作答", retry: "作答并重试", suggest: "仅建议" })[mode] || "关闭";
-    const setStatus = () => status("DeepSeek · " + label() + (mode === "off" ? "（点扩展图标设置）" : " · 需开始连播"));
+    const setStatus = () => status(
+      "DeepSeek · " + label() + (mode === "off" ? "（点扩展图标设置）" : !running ? " · 需开始连播" : left === null ? " · 已就绪" : " · 剩余 " + left + " 次")
+    );
     const send = (message) => chrome.runtime.sendMessage({ ...message, nonce });
     const reset = () => {
       entry = null;
@@ -878,8 +941,10 @@
         reset();
         mode = m.mode;
         nonce = m.nonce;
+        left = null;
         setStatus();
         respond(true);
+        onMode?.();
       }
     }
     chrome.runtime.onMessage.addListener(onMessage);
@@ -910,8 +975,10 @@
         send({ type: "answer", question }).then((reply2) => {
           if (signal.aborted || request !== entry) return;
           request.reply = reply2 || { error: "未收到答复，请重新启用" };
-          if (Number.isInteger(reply2?.left))
-            status("DeepSeek · " + label() + " · 剩余 " + reply2.left + " 次");
+          if (Number.isInteger(reply2?.left)) {
+            left = reply2.left;
+            setStatus();
+          }
         }).catch(() => {
           if (request === entry) request.reply = { error: "扩展连接已断开，请刷新" };
         });
@@ -941,6 +1008,10 @@
     return {
       resolve,
       reset,
+      setRunning(value) {
+        running = value;
+        setStatus();
+      },
       auto: () => mode === "auto" || mode === "retry",
       retrying: () => mode === "retry",
       enabled: () => mode !== "off"
