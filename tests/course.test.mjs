@@ -283,3 +283,26 @@ test('小窗可用已匹配的非计分练习，选项由原页面确认', async
     () => !document.querySelector('#playTopic-dialog') && !document.querySelector('video').paused,
   );
 });
+
+test('小窗切换目录后等待新播放器，加载超过十二秒仍能续播', async (t) => {
+  const p = await fixture(t);
+  await p.locator('#go').click();
+  const w = await openMini(p);
+  await p.evaluate(() => {
+    window.original.onclick = (event) => {
+      document.querySelector('.current_play').classList.remove('current_play');
+      event.currentTarget.classList.add('current_play');
+      document.querySelector('video').remove();
+      const now = Date.now;
+      Date.now = () => now() + 13000;
+    };
+  });
+  await w.locator('#next').click();
+  await w.getByText('正在切换到 1.3').waitFor();
+  await p.waitForTimeout(1100);
+  assert.equal(await p.locator('#go').innerText(), '停止连播');
+  await p.evaluate(() => { window.replaceVideo(); });
+  await p.waitForFunction(() => !document.querySelector('video').paused);
+  await w.locator('#notice').waitFor({ state: 'hidden' });
+  assert.equal(await p.locator('#go').innerText(), '停止连播');
+});

@@ -866,14 +866,14 @@ export function mountTree(course, signal, connectAI = null) {
         }
         from = current();
         pending = key(row);
-        limit = Date.now() + 9000;
+        limit = Date.now() + 30000;
         warning = '';
         restoreRow();
         set('label', '切换中…');
         by('next').setAttribute('aria-disabled', 'true');
         if (running) {
           target = pending;
-          until = limit + 3000;
+          until = limit;
           ended = 0;
           op++;
           waitPlay = false;

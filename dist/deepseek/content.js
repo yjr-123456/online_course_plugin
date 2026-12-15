@@ -699,14 +699,14 @@
           }
           from = current();
           pending = key(row);
-          limit = Date.now() + 9e3;
+          limit = Date.now() + 3e4;
           warning = "";
           restoreRow();
           set("label", "切换中…");
           by("next").setAttribute("aria-disabled", "true");
           if (running) {
             target = pending;
-            until = limit + 3e3;
+            until = limit;
             ended = 0;
             op++;
             waitPlay = false;
