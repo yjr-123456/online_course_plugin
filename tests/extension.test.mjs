@@ -22,7 +22,11 @@ test('加载 MV3 扩展，验证建议、自动作答、限额、拒答和会话
       const data = JSON.parse(JSON.parse(opts.body).messages[1].content);
       self.sent.push({ url, data });
       if (data.title.includes('旧题')) await new Promise((resolve) => setTimeout(resolve, 1600));
-      const content = JSON.stringify({ letters: ['A'], reason: '二加二等于四' });
+      const content = JSON.stringify(
+        data.kind === '多选题'
+          ? { letters: ['A', 'B', 'C', 'D', 'E', 'F'], reason: '均为偶数' }
+          : { letters: ['A'], reason: '二加二等于四' },
+      );
       return new Response(
         JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content } }] }),
       );
@@ -65,6 +69,41 @@ test('加载 MV3 扩展，验证建议、自动作答、限额、拒答和会话
       document.body.append(q);
       v.pause();
     };
+    window.showMulti = (mode) => {
+      window.show();
+      window.actions = [];
+      const q = document.querySelector('#playTopic-dialog');
+      q.querySelector('.topic-title').innerHTML =
+        '<span class="title-tit">【多选题】</span><p>请选择偶数</p>';
+      const list = q.querySelector('.topic-list');
+      list.innerHTML = Array.from(
+        'ABCDEF',
+        (letter, i) =>
+          '<div class="topic-item"><div><svg aria-hidden="true" class="icon topic-option" width="18" height="18"><use href="#iconxuan"></use></svg></div>' +
+          (mode === 'native' ? '<input type="checkbox">' : '') +
+          '<span class="topic-option-item">' +
+          letter +
+          '.</span><div class="item-topic">' +
+          (2 * i + 2) +
+          '</div></div>',
+      ).join('');
+      const submit = q.querySelector('.btn');
+      submit.remove();
+      list.querySelectorAll('.topic-item').forEach((row, i) => {
+        row.onclick = () => {
+          window.actions.push(i);
+          if (mode === 'rows')
+            setTimeout(() => row.querySelector('use').setAttribute('href', '#iconxuanzhong'), 120);
+        };
+      });
+      if (mode === 'native') {
+        list.after(submit);
+        submit.onclick = () => {
+          window.actions.push('提交' + list.querySelectorAll(':checked').length);
+          list.insertAdjacentHTML('afterend', '<div class="answer">正确答案：ABCDEF</div>');
+        };
+      }
+    };
   });
   await site.locator('#go').click();
   const pop = await context.newPage();
@@ -89,6 +128,7 @@ test('加载 MV3 扩展，验证建议、自动作答、限额、拒答和会话
     assert.deepEqual(resp, { ok: true });
   }
   const count = () => worker.evaluate(() => self.sent.length);
+  await site.bringToFront();
   await configure('suggest', 2);
   await site.evaluate(() => window.show(false));
   await site.waitForTimeout(1750);
@@ -142,6 +182,50 @@ test('加载 MV3 扩展，验证建议、自动作答、限额、拒答和会话
   );
   assert.equal(await count(), 4);
   await mini.close();
+  await site.bringToFront();
+  await configure('auto', 5);
+  await site.evaluate(() => window.showMulti('native'));
+  await site.locator('.answer').waitFor({ timeout: 10500 });
+  assert.deepEqual(await site.evaluate(() => window.actions), [0, 1, 2, 3, 4, 5, '提交6']);
+  await site.locator('.btn').last().click();
+  await site.waitForFunction(() => !document.querySelector('video').paused);
+  await site.evaluate(() => window.showMulti('ignored'));
+  await site.getByText(/未确认选中 A/).waitFor();
+  await site.waitForTimeout(1200);
+  assert.deepEqual(await site.evaluate(() => window.actions), [0]);
+  assert.match(await site.locator('#hint').innerText(), /0\/6/);
+  await site.locator('.btn').click();
+  await site.waitForFunction(() => !document.querySelector('video').paused);
+  await site.evaluate(() => window.showMulti('rows'));
+  await site.getByText(/未找到可用的提交按钮/).waitFor({ timeout: 10500 });
+  assert.deepEqual(await site.evaluate(() => window.actions), [0, 1, 2, 3, 4, 5]);
+  assert.equal(await count(), 7);
+  await site.locator('.btn').click();
+  await site.waitForFunction(() => !document.querySelector('video').paused);
+  await site.evaluate(() => window.showMulti('native'));
+  await site.waitForFunction(() => window.actions.length > 0, null, { polling: 50 });
+  t.diagnostic('手动接管前的选项序号 ' + JSON.stringify(await site.evaluate(() => window.actions)));
+  await site.locator('.topic-item input[type=checkbox]').last().click();
+  const actions = await site.evaluate(() => window.actions);
+  await site.waitForTimeout(1800);
+  t.diagnostic('手动接管后的选项序号 ' + JSON.stringify(await site.evaluate(() => window.actions)));
+  assert.match(await site.locator('#hint').innerText(), /已手动接管/);
+  assert.deepEqual(await site.evaluate(() => window.actions), actions);
+  assert.equal(actions.at(-1), 5);
+  assert.ok(actions.length < 6);
+  await site.locator('.btn').last().click();
+  await site.waitForFunction(() => !document.querySelector('video').paused);
+  await site.evaluate(() => {
+    window.show();
+    window.submits = 0;
+    document.querySelector('.btn').onclick = () => window.submits++;
+  });
+  await site.getByText(/提交后未读到答题结果/).waitFor({ timeout: 11000 });
+  await site.waitForTimeout(1100);
+  assert.equal(await site.evaluate(() => window.submits), 1);
+  assert.equal(await count(), 9);
+  await site.locator('.btn').last().click();
+  await site.waitForFunction(() => !document.querySelector('video').paused);
   await pop.locator('#clear').click();
   await pop.getByText('已关闭并清除密钥').waitFor();
   assert.equal(

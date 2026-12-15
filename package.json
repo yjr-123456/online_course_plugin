@@ -1,6 +1,6 @@
 {
   "name": "course-pip",
-  "version": "2.5.0",
+  "version": "2.5.1",
   "description": "智慧树互动小窗和雨课堂视频连播用户脚本",
   "private": true,
   "type": "module",

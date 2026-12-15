@@ -20,7 +20,7 @@
   function mountTree(course2, signal, connectAI = null) {
     const isTree = () => !signal.aborted && new URLSearchParams(location.search).get("recruitAndCourseId") === course2;
     const host = document.createElement("div");
-    host.dataset.version = "2.5.0";
+    host.dataset.version = "2.5.1";
     host.id = "course-pip-panel";
     host.style.cssText = "position:fixed;left:12px;bottom:65px;z-index:2147483600";
     const root = host.attachShadow({ mode: "open" });
@@ -143,14 +143,66 @@
       const prompt = { kind, title: fullTitle, choices: fullChoices };
       return { title, items, choices, sig, safe, prompt };
     }
-    const selected = (e) => !!e?.querySelector("input:checked,.active,.iconxuanzhong,[aria-checked=true]") || e?.classList.contains("active") || [...e.querySelectorAll("svg use")].some(
-      (u) => /xuanzhong/i.test(u.getAttribute("xlink:href") || u.getAttribute("href") || "")
+    const inputSelector = "input[type=checkbox],input[type=radio]";
+    const roleSelector = "[role=checkbox],[role=radio]";
+    const disabled = ":disabled,.disabled,.is-disabled,[aria-disabled=true]";
+    function selected(row) {
+      const field = row.querySelector(inputSelector);
+      if (field) return field.checked;
+      const aria = row.getAttribute("aria-checked") ?? row.querySelector("[aria-checked]")?.getAttribute("aria-checked");
+      if (aria != null) return aria === "true";
+      const active = ".active,.is-checked,.iconxuanzhong";
+      return row.matches(active) || !!row.querySelector(active) || [...row.querySelectorAll("svg use")].some((u) => {
+        const symbol = (u.getAttribute("xlink:href") || u.getAttribute("href") || "").split("#").pop();
+        return /xuanzhong/i.test(symbol) && !/(wei|bu|un)[_-]?xuanzhong/i.test(symbol);
+      });
+    }
+    function choiceControl(row) {
+      const control = row.querySelector(inputSelector) || row.querySelector(roleSelector) || row.querySelector(
+        "button.topic-option,label.topic-option,.topic-option:not(svg):not([aria-hidden=true])"
+      ) || row;
+      return control.closest(disabled) || typeof control.click !== "function" ? null : control;
+    }
+    const btn = (q, pattern, scope = ".el-dialog__footer") => [...q.querySelectorAll(scope + " :is(.btn,button,[role=button])")].find(
+      (x) => visible(x) && !x.closest(".topic-list," + disabled) && pattern.test(norm(txt(x)))
     );
-    const btn = (q, pattern) => [...q.querySelectorAll(".el-dialog__footer .btn,.el-dialog__footer button")].find(
-      (x) => visible(x) && !x.matches(":disabled,.disabled,.is-disabled,[aria-disabled=true]") && pattern.test(norm(txt(x)))
-    );
+    function advanceSelection(q, items, attempt2, now) {
+      const { indices, sent, at } = attempt2;
+      const letter = (i) => String.fromCharCode(65 + i);
+      if (attempt2.failure) return attempt2.failure;
+      const expected = indices.slice(0, sent);
+      const checked = items.flatMap((item, i) => selected(item) ? [i] : []);
+      const progress = checked.length + "/" + indices.length;
+      const halt = (reason) => {
+        attempt2.failure = reason + "（" + progress + "），请手动核对 " + indices.map(letter).join("、");
+        return attempt2.failure;
+      };
+      if (attempt2.submitted)
+        return now - at < 3e3 ? "已点击提交，等待页面反馈" : halt("提交后未读到答题结果");
+      if (checked.some((i) => !expected.includes(i))) return halt("页面选项发生变化");
+      if (checked.length !== sent) {
+        const missing = expected.find((i) => !checked.includes(i));
+        return now - at < 1500 ? "等待页面确认 " + letter(missing) : halt("未确认选中 " + letter(missing));
+      }
+      if (sent < indices.length) {
+        const index = indices[sent];
+        const control = choiceControl(items[index]);
+        if (!control) return halt("选项 " + letter(index) + " 不可操作");
+        attempt2.sent++;
+        attempt2.at = now;
+        control.click();
+        return "已确认 " + progress + "，正在点选 " + letter(index);
+      }
+      const submit = btn(q, /^(提交|提交答案|确定|确认提交)$/) || btn(q, /^(提交|提交答案|确认提交)$/, ":scope");
+      if (!submit)
+        return now - at < 2e3 ? "已选中 " + progress + "，等待提交按钮" : halt("未找到可用的提交按钮");
+      attempt2.submitted = true;
+      attempt2.at = now;
+      submit.click();
+      return "已点击提交，等待页面反馈";
+    }
     let running = false, video = null, unit = "", target = "", until = 0, waitPlay = false, op = 0, ended = 0, blur = 0, input = 0;
-    let pauseAt = 0, resume = 0, transition = 0, quizAt = 0, quizSig = "", answeredAt = 0, tried = "", manual = false, closing = false;
+    let pauseAt = 0, resume = 0, transition = 0, quizAt = 0, quizSig = "", answeredAt = 0, attempt = null, manual = false, closing = false;
     let savedTitle = "", copyText = "", lastReport = 0;
     const seen = /* @__PURE__ */ new Set();
     let aiPicked = false;
@@ -160,7 +212,8 @@
       if (savedTitle && document.title.startsWith("【请答题】")) document.title = savedTitle;
       savedTitle = "";
       quizAt = answeredAt = 0;
-      quizSig = tried = copyText = "";
+      quizSig = copyText = "";
+      attempt = null;
       manual = closing = false;
       el("copy").hidden = true;
       root.querySelector("article").dataset.quiz = "no";
@@ -221,13 +274,13 @@
         document.title = "【请答题】" + savedTitle;
       }
       const { title, items, choices, sig, safe, prompt } = readQuestion(q);
-      const identity = JSON.stringify([unit, prompt.kind, title, choices]);
+      const identity = JSON.stringify([unit, prompt]);
       if (identity !== quizSig) {
         ai?.reset();
         aiPicked = false;
         quizSig = identity;
         quizAt = now;
-        tried = "";
+        attempt = null;
         answeredAt = 0;
         manual = closing = false;
       }
@@ -261,7 +314,7 @@
         el("hint").textContent = "请关闭弹题，视频将从原处继续";
         const next = btn(q, /^(下一题|继续学习|继续播放|关闭)$/);
         const multi = q.querySelectorAll(".el-pager li,.topic-number li").length > 1;
-        if ((aiPicked && ai?.auto() || !mini && !ai?.enabled() && el("auto").checked) && !manual && !closing && now - answeredAt > 2500 && next && (!multi || norm(txt(next)) === "下一题")) {
+        if ((aiPicked && ai?.auto() || !mini && !ai?.enabled() && el("auto").checked) && !attempt?.failure && !manual && !closing && now - answeredAt > 2500 && next && (!multi || norm(txt(next)) === "下一题")) {
           closing = true;
           next.click();
         }
@@ -269,7 +322,7 @@
       }
       let match = safe && bank.get(sig);
       let advice = null;
-      if (ai?.enabled() && !match && safe && !manual && !items.some(selected) && current() === unit && !target && !tried) {
+      if (ai?.enabled() && !match && safe && !manual && !items.some(selected) && current() === unit && !target && !attempt) {
         advice = ai.resolve(prompt, now);
         if (advice?.pending || advice?.error) {
           say(advice.error ? "DeepSeek · " + advice.error : "DeepSeek · 正在分析随堂练习…");
@@ -277,8 +330,8 @@
           return;
         }
         if (advice?.selected) match = advice.selected.map(norm);
-      } else if (!match && aiPicked && ai?.auto() && safe && !manual && current() === unit && !target) {
-        advice = ai.resolve(prompt, now);
+      } else if (!match && attempt?.advice && ai?.auto() && safe) {
+        advice = attempt.advice;
         if (advice?.selected) match = advice.selected.map(norm);
       }
       if (!match || !match.length || !match.every((x) => choices.includes(x))) {
@@ -287,32 +340,25 @@
       }
       const ref = choices.map((x, i) => match.includes(x) ? String.fromCharCode(65 + i) + " " + x : "").filter(Boolean).join("、");
       say((advice ? "DeepSeek · " : "参考答案 · ") + ref + (advice?.reason ? "　" + advice.reason : ""));
-      el("hint").textContent = "请点选并关闭弹题，视频将继续播放";
+      el("hint").textContent = manual ? "已手动接管，本题停止自动操作" : "请点选并关闭弹题，视频将继续播放";
       const allowAuto = ai?.enabled() ? ai.auto() && !advice?.error : !mini && el("auto").checked;
       if (!allowAuto || manual || now - quizAt < 1100 || current() !== unit || target) return;
-      if (!tried) {
+      if (!attempt) {
         if (items.some(selected)) {
           manual = true;
           return;
         }
         aiPicked = !!ai?.auto();
-        tried = "choosing";
-        for (const [i, x] of items.entries())
-          if (match.includes(choices[i]) && q.isConnected && visible(q))
-            (x.querySelector(".topic-option") || x).dispatchEvent(
-              new MouseEvent("click", { bubbles: true, cancelable: true, view: window })
-            );
-        say("已按题干和选项匹配，等待页面反馈");
-        return;
+        attempt = {
+          indices: choices.flatMap((choice, i) => match.includes(choice) ? [i] : []),
+          advice,
+          sent: 0,
+          at: now,
+          submitted: false,
+          failure: ""
+        };
       }
-      if (tried === "choosing" && now - quizAt > 1850 && items.every((x, i) => selected(x) === match.includes(choices[i]))) {
-        const submit = btn(q, /^(提交|提交答案|确定)$/);
-        if (submit) {
-          tried = "sent";
-          submit.click();
-        }
-      }
-      el("hint").textContent = "若页面仍待确认，请检查选项后继续";
+      el("hint").textContent = advanceSelection(q, items, attempt, now);
     }
     function tick() {
       if (!host.isConnected) return;
@@ -541,7 +587,7 @@
           const msg = el("msg").textContent;
           set(
             "tag",
-            msg.startsWith("DeepSeek") || msg.startsWith("参考答案") || msg.startsWith("弹题已作答") ? msg : "随堂练习 · 请在此作答"
+            msg.startsWith("DeepSeek") || msg.startsWith("参考答案") || msg.startsWith("弹题已作答") ? msg + (attempt && !answeredAt ? " · " + el("hint").textContent : "") : "随堂练习 · 请在此作答"
           );
         }
       }
@@ -639,8 +685,8 @@
         by("next").dataset.unit = key(row);
         by("next").title = row ? "下一节 · " + key(row) + " " + txt(row.querySelector(".catalogue_title")) : "";
         set("label", pending ? "切换中…" : !candidate && i >= 0 ? "已到末节" : "下一节 ▸");
-        const disabled = !!(blocked || q || pending || !v);
-        by("toggle").disabled = disabled;
+        const disabled2 = !!(blocked || q || pending || !v);
+        by("toggle").disabled = disabled2;
         by("sound").disabled = !v;
         set("toggle", v?.ended ? "重播" : v?.paused ? "播放" : "暂停");
         set("sound", v?.muted ? "开声音" : "静音");
@@ -654,13 +700,14 @@
         by("notice").hidden = !note || !!dialog;
       }
       by("back").onclick = back;
-      by("sheet").addEventListener(
-        "pointerdown",
-        () => {
-          manual = true;
-        },
-        true
-      );
+      for (const type of ["pointerdown", "keydown"])
+        by("sheet").addEventListener(
+          type,
+          (event) => {
+            if (event.isTrusted) manual = true;
+          },
+          true
+        );
       by("toggle").onclick = () => {
         const v = playEl();
         if (!v || other() || quiz()) return;
