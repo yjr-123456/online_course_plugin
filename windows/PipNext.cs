@@ -194,7 +194,7 @@ static class Mouse {
 
 // Use only the named accessibility controls in an explicitly ungraded practice sheet.
 sealed class Practice {
-    string handled="", waiting="";
+    string handled="", closed="";
     static readonly Regex Hint = new Regex(@"^DeepSeek · ([A-H]) (.+?)　.* · 未确认选中 \1（0/1），请手动核对 \1$",RegexOptions.Singleline);
     public static bool Matches(string hint,string option) {
         var m=Hint.Match(hint);
@@ -204,9 +204,22 @@ sealed class Practice {
     static UI Named(UI root,string name) {
         return root.FindFirst(TreeScope.Descendants,new PropertyCondition(UI.NameProperty,name));
     }
+    public static bool IsStatus(string value,string status) {
+        return value!=null && value.Trim()==status;
+    }
+    static bool HasStatus(UI dialog,string status) {
+        foreach(UI text in dialog.FindAll(TreeScope.Descendants,new PropertyCondition(UI.ControlTypeProperty,ControlType.Text))) {
+            if(!IsStatus(text.Current.Name,status)) continue;
+            // An option or explanation may itself say “正确” or “错误”.
+            var box=text.Current.BoundingRectangle;
+            UI heading=Named(dialog,"【单选题】") ?? Named(dialog,"【判断题】");
+            if(heading!=null && Math.Abs(box.Top-heading.Current.BoundingRectangle.Top)<5 &&
+               box.Left<heading.Current.BoundingRectangle.Left) return true;
+        }
+        return false;
+    }
     public string Step(Frame f, Func<bool> cancelled) {
         if (f==null || f.Sheet==null || f.Toggle!="播放") {
-            if(f!=null && f.Enabled && f.Toggle=="暂停") waiting="";
             return null;
         }
         UI sheet=f.Sheet;
@@ -231,8 +244,10 @@ sealed class Practice {
             }
         }
         if(cancelled() || !Mouse.Idle()) return "随堂练习 · 等待操作完成";
-        if(waiting==id && hint=="弹题已作答 · 等待继续播放" &&
-           Named(dialog,"正确")!=null && Named(dialog,"错误")==null) {
+        if(closed!=id && hint=="弹题已作答 · 等待继续播放" &&
+           HasStatus(dialog,"正确") && !HasStatus(dialog,"错误")) {
+            var pages=dialog.FindFirst(TreeScope.Descendants,new PropertyCondition(UI.ClassNameProperty,"el-pager"));
+            if(pages!=null && pages.FindAll(TreeScope.Children,new PropertyCondition(UI.ControlTypeProperty,ControlType.ListItem)).Count>1) return null;
             var buttons=dialog.FindAll(TreeScope.Descendants,new PropertyCondition(UI.ClassNameProperty,"btn"));
             if(buttons.Count!=1 || Named(buttons[0],"关闭")==null || !buttons[0].Current.IsEnabled ||
                cancelled()) return "随堂练习 · 已答对，请核对";
@@ -240,13 +255,13 @@ sealed class Practice {
                 ((ScrollItemPattern)buttons[0].GetCurrentPattern(ScrollItemPattern.Pattern)).ScrollIntoView();
                 return "随堂练习 · 已答对";
             }
-            waiting="";
+            closed=id;
             ((InvokePattern)buttons[0].GetCurrentPattern(InvokePattern.Pattern)).Invoke();
             if(Program.Monitor) Console.WriteLine(DateTime.Now.ToString("HH:mm:ss")+" practice=correct,close");
             return "随堂练习 · 已答对，等待续播";
         }
         if(pick==null || id==handled || !pick.Current.IsEnabled ||
-            Named(dialog,"正确")!=null || Named(dialog,"错误")!=null || Named(dialog,"正确答案：")!=null)
+            HasStatus(dialog,"正确") || HasStatus(dialog,"错误") || Named(dialog,"正确答案：")!=null)
             return null;
         object scroll;
         if(pick.TryGetCurrentPattern(ScrollItemPattern.Pattern,out scroll))
@@ -255,7 +270,7 @@ sealed class Practice {
             tag.Current.Name.Trim()!=hint || !Matches(hint,pick.Current.Name)) return "请核对小窗练习";
         var invoke=(InvokePattern)pick.GetCurrentPattern(InvokePattern.Pattern);
         if(cancelled()) return null;
-        handled=waiting=id;
+        handled=id;
         invoke.Invoke();
         if(Program.Monitor) Console.WriteLine(DateTime.Now.ToString("HH:mm:ss")+" practice=selected,waiting");
         return "随堂练习 · 等待页面判定";
@@ -368,6 +383,8 @@ static class Program {
         Check(Practice.Matches(sample,"A.选项一") && !Practice.Matches(sample,"B.选项一") &&
           !Practice.Matches(sample,"A.选项二") && !Practice.Matches(sample.Replace("0/1","0/2"),"A.选项一") &&
           !Practice.Matches("DeepSeek · A 选项一","A.选项一"),"practice");
+        Check(Practice.IsStatus("正确 ","正确") && !Practice.IsStatus("正确答案：","正确") &&
+            !Practice.IsStatus("不正确","正确"),"practice result");
         Check(Mouse.ValidLayout(),"native INPUT layout");
         string s;
         var g=new Gate();
