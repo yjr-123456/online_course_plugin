@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Course PiP · 智慧树 DeepSeek 版",
-  "version": "2.5.1",
+  "version": "2.6.0",
   "minimum_chrome_version": "116",
   "description": "智慧树视频互动小窗，可选 DeepSeek 非计分随堂练习辅助。",
   "permissions": ["storage"],

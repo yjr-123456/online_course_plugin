@@ -7,14 +7,16 @@ function connect(signal, status) {
     nonce = '',
     entry = null,
     activeQuestion = '',
-    observed = 0;
-  const label = () => (mode === 'auto' ? '自动作答' : mode === 'suggest' ? '仅建议' : '关闭');
+    observed = 0,
+    retries = 0;
+  const label = () => ({ auto: '自动作答', retry: '作答并重试', suggest: '仅建议' })[mode] || '关闭';
   const setStatus = () =>
     status('DeepSeek · ' + label() + (mode === 'off' ? '（点扩展图标设置）' : ' · 需开始连播'));
   const send = (message) => chrome.runtime.sendMessage({ ...message, nonce });
   const reset = () => {
     entry = null;
     observed = 0;
+    retries = 0;
     activeQuestion = '';
   };
   function onMessage(m, sender, respond) {
@@ -65,14 +67,33 @@ function connect(signal, status) {
     }
     const reply = entry?.reply;
     if (!reply) return { pending: true };
-    if (reply.error) return { error: reply.error };
+    if (reply.error) {
+      if (mode === 'retry' && reply.retryable && reply.left > 0) {
+        if (!entry.retryAt) entry.retryAt = now + Math.min(60000, 5000 * 2 ** retries++);
+        if (now >= entry.retryAt) {
+          entry = null;
+          return { pending: true };
+        }
+        return {
+          error: reply.error + '，' + Math.ceil((entry.retryAt - now) / 1000) + ' 秒后重试',
+          retrying: true,
+        };
+      }
+      return { error: reply.error + (reply.left === 0 ? '，已到调用上限' : '') };
+    }
     return {
       selected: reply.letters.map((x) => input.choices[x.charCodeAt(0) - 65]),
       reason: reply.reason,
-      auto: mode === 'auto',
+      auto: mode === 'auto' || mode === 'retry',
     };
   }
-  return { resolve, reset, auto: () => mode === 'auto', enabled: () => mode !== 'off' };
+  return {
+    resolve,
+    reset,
+    auto: () => mode === 'auto' || mode === 'retry',
+    retrying: () => mode === 'retry',
+    enabled: () => mode !== 'off',
+  };
 }
 let course = null,
   controller;

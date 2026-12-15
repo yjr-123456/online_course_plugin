@@ -20,7 +20,7 @@
   function mountTree(course2, signal, connectAI = null) {
     const isTree = () => !signal.aborted && new URLSearchParams(location.search).get("recruitAndCourseId") === course2;
     const host = document.createElement("div");
-    host.dataset.version = "2.5.1";
+    host.dataset.version = "2.6.0";
     host.id = "course-pip-panel";
     host.style.cssText = "position:fixed;left:12px;bottom:65px;z-index:2147483600";
     const root = host.attachShadow({ mode: "open" });
@@ -206,9 +206,11 @@
     let savedTitle = "", copyText = "", lastReport = 0;
     const seen = /* @__PURE__ */ new Set();
     let aiPicked = false;
+    let retry = null;
     function clearQuiz() {
       ai?.reset();
       aiPicked = false;
+      retry = null;
       if (savedTitle && document.title.startsWith("【请答题】")) document.title = savedTitle;
       savedTitle = "";
       quizAt = answeredAt = 0;
@@ -279,6 +281,7 @@
         ai?.reset();
         aiPicked = false;
         quizSig = identity;
+        retry = null;
         quizAt = now;
         attempt = null;
         answeredAt = 0;
@@ -293,9 +296,10 @@
         el("hint").textContent = "未确认练习类型，等待你手动作答";
         return;
       }
+      if (attempt && (attempt.retrying !== !!ai?.retrying() || !safe)) manual = true;
       const ok = [...q.querySelectorAll(".topic-title .right,.right-answer-tips")].some(visible);
       const error = [...q.querySelectorAll(".topic-title .error,.error-answer-tips")].some(visible);
-      const result = txt([...q.querySelectorAll(".answer,.answer-tit")].find(visible));
+      const result = [...q.querySelectorAll(".answer,.answer-tit")].filter(visible).map(txt).find((s) => /(正确答案|参考答案)[:为]?[A-H]/i.test(norm(s))) || "";
       const letters = norm(result).match(/(?:正确答案|参考答案)[:为]?([A-H、,，]+)/i)?.[1]?.toUpperCase().match(/[A-H]/g);
       if (ok || error || letters) {
         if (!answeredAt) {
@@ -310,23 +314,64 @@
             }
           } else if (error) bank.delete(sig);
         }
+        if (attempt?.retrying && !manual && ai?.retrying()) {
+          const answer = letters?.slice().sort().join("");
+          const picked = attempt.indices.slice(0, attempt.sent).map((i) => String.fromCharCode(65 + i)).join("");
+          const correct = !error && (ok || answer && answer === picked);
+          if (!correct) {
+            const again = btn(
+              q,
+              /^(再答一次|重新答题|重新作答|再试一次|重试|重新选择|重新练习|重新回答)$/,
+              ":scope"
+            );
+            const known = answer && [...answer].every((c) => choices[c.charCodeAt(0) - 65]) && (prompt.kind === "多选题" || answer.length === 1) && new Set(answer).size === answer.length;
+            say("练习未答对" + (known ? " · 正确答案 " + answer : ""));
+            el("hint").textContent = again ? "等待重新作答" : "页面未提供重答按钮，等待你处理";
+            if (!again || closing || !picked || now - answeredAt < 1200) {
+              return;
+            }
+            const wrong = [.../* @__PURE__ */ new Set([...retry?.wrong || [], picked])];
+            if (known && wrong.includes(answer)) {
+              el("hint").textContent = "页面反馈有冲突，请手动核对";
+              return;
+            }
+            retry = {
+              wrong,
+              known: known ? [...answer].map((c) => choices[c.charCodeAt(0) - 65]) : null,
+              waiting: true
+            };
+            closing = true;
+            again.click();
+            return;
+          }
+        }
         say("弹题已作答 · 等待继续播放");
         el("hint").textContent = "请关闭弹题，视频将从原处继续";
         const next = btn(q, /^(下一题|继续学习|继续播放|关闭)$/);
-        const multi = q.querySelectorAll(".el-pager li,.topic-number li").length > 1;
+        const pages = [...q.querySelectorAll(".el-pager li,.topic-number li")].filter(visible);
+        const multi = pages.length > 1 && !pages.at(-1).matches(".active,.is-active,[aria-current=page]");
         if ((aiPicked && ai?.auto() || !mini && !ai?.enabled() && el("auto").checked) && !attempt?.failure && !manual && !closing && now - answeredAt > 2500 && next && (!multi || norm(txt(next)) === "下一题")) {
           closing = true;
           next.click();
         }
         return;
       }
-      let match = safe && bank.get(sig);
+      if (retry?.waiting) {
+        if (items.some(selected) || manual || !ai?.retrying()) return;
+        retry.waiting = false;
+        ai.reset();
+        attempt = null;
+        answeredAt = 0;
+        closing = false;
+        quizAt = now;
+      }
+      let match = safe && (retry ? retry.known : bank.get(sig));
       let advice = null;
       if (ai?.enabled() && !match && safe && !manual && !items.some(selected) && current() === unit && !target && !attempt) {
-        advice = ai.resolve(prompt, now);
+        advice = ai.resolve(retry ? { ...prompt, wrong: retry.wrong } : prompt, now);
         if (advice?.pending || advice?.error) {
           say(advice.error ? "DeepSeek · " + advice.error : "DeepSeek · 正在分析随堂练习…");
-          el("hint").textContent = "可随时手动作答，本题不自动重试";
+          el("hint").textContent = advice.retrying ? "可随时手动接管或关闭鼠标模式" : ai.retrying() ? "等待模型回复或手动处理" : "可随时手动作答，本题不自动重试";
           return;
         }
         if (advice?.selected) match = advice.selected.map(norm);
@@ -350,6 +395,7 @@
         }
         aiPicked = !!ai?.auto();
         attempt = {
+          retrying: !!ai?.retrying(),
           indices: choices.flatMap((choice, i) => match.includes(choice) ? [i] : []),
           advice,
           sent: 0,
@@ -587,7 +633,7 @@
           const msg = el("msg").textContent;
           set(
             "tag",
-            msg.startsWith("DeepSeek") || msg.startsWith("参考答案") || msg.startsWith("弹题已作答") ? msg + (attempt && !answeredAt ? " · " + el("hint").textContent : "") : "随堂练习 · 请在此作答"
+            msg.startsWith("DeepSeek") || msg.startsWith("参考答案") || msg.startsWith("弹题已作答") || msg.startsWith("练习未答对") ? msg + (attempt && (!answeredAt || msg.startsWith("练习未答对")) ? " · " + el("hint").textContent : "") : "随堂练习 · 请在此作答"
           );
         }
       }
@@ -805,18 +851,24 @@
       )
     ))
       return null;
-    return { kind, title, choices };
+    const wrong = input.wrong;
+    if (wrong !== void 0 && (!Array.isArray(wrong) || wrong.length > 100 || wrong.some(
+      (x) => typeof x !== "string" || !/^[A-H]{1,8}$/.test(x) || [...x].some((c) => c.charCodeAt(0) - 65 >= choices.length) || [...new Set(x)].sort().join("") !== x || kind !== "多选题" && x.length !== 1
+    )))
+      return null;
+    return { kind, title, choices, ...wrong?.length ? { wrong } : {} };
   }
 
   // src/extension/content.js
   function connect(signal, status) {
-    let mode = "off", nonce = "", entry = null, activeQuestion = "", observed = 0;
-    const label = () => mode === "auto" ? "自动作答" : mode === "suggest" ? "仅建议" : "关闭";
+    let mode = "off", nonce = "", entry = null, activeQuestion = "", observed = 0, retries = 0;
+    const label = () => ({ auto: "自动作答", retry: "作答并重试", suggest: "仅建议" })[mode] || "关闭";
     const setStatus = () => status("DeepSeek · " + label() + (mode === "off" ? "（点扩展图标设置）" : " · 需开始连播"));
     const send = (message) => chrome.runtime.sendMessage({ ...message, nonce });
     const reset = () => {
       entry = null;
       observed = 0;
+      retries = 0;
       activeQuestion = "";
     };
     function onMessage(m, sender, respond) {
@@ -866,14 +918,33 @@
       }
       const reply = entry?.reply;
       if (!reply) return { pending: true };
-      if (reply.error) return { error: reply.error };
+      if (reply.error) {
+        if (mode === "retry" && reply.retryable && reply.left > 0) {
+          if (!entry.retryAt) entry.retryAt = now + Math.min(6e4, 5e3 * 2 ** retries++);
+          if (now >= entry.retryAt) {
+            entry = null;
+            return { pending: true };
+          }
+          return {
+            error: reply.error + "，" + Math.ceil((entry.retryAt - now) / 1e3) + " 秒后重试",
+            retrying: true
+          };
+        }
+        return { error: reply.error + (reply.left === 0 ? "，已到调用上限" : "") };
+      }
       return {
         selected: reply.letters.map((x) => input.choices[x.charCodeAt(0) - 65]),
         reason: reply.reason,
-        auto: mode === "auto"
+        auto: mode === "auto" || mode === "retry"
       };
     }
-    return { resolve, reset, auto: () => mode === "auto", enabled: () => mode !== "off" };
+    return {
+      resolve,
+      reset,
+      auto: () => mode === "auto" || mode === "retry",
+      retrying: () => mode === "retry",
+      enabled: () => mode !== "off"
+    };
   }
   var course = null;
   var controller;

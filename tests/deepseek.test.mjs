@@ -61,3 +61,12 @@ test('普通用户脚本和书签均不包含 DeepSeek 接口或扩展权限', a
     assert.doesNotMatch(source, /api\.deepseek\.com|chrome\.storage\.session|Bearer /);
   }
 });
+test('只传递本题已判错的有效组合，拒绝模型重复选择', () => {
+  const multi = { ...sample, kind: '多选题', wrong: ['AB'] };
+  assert.deepEqual(validateQuestion(multi), multi);
+  assert.ok(parseReply(reply(['B', 'A']), multi).retryable);
+  assert.deepEqual(parseReply(reply(['A']), multi).letters, ['A']);
+  for (const wrong of [['AA'], ['C'], ['任意文本'], ['AB'], ['B', ''], 42]) {
+    assert.equal(validateQuestion({ ...sample, wrong }), null);
+  }
+});

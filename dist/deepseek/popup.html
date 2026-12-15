@@ -90,12 +90,13 @@
           <option value="off">关闭</option>
           <option value="suggest">只显示建议和简短理由</option>
           <option value="auto">尝试自动点选、提交和续播</option>
+          <option value="retry">自动作答并按反馈重试</option>
         </select>
         <label for="limit">本次调用上限（1 至 100 次）</label
         ><input id="limit" type="number" min="1" max="100" value="20" required />
         <p>
-          开启后请点「开始连播」。仅向 DeepSeek
-          发送非计分练习的题型、题干和选项。调用会计费，答案可能有误。自动模式可能引发页面跳转，需按课程规则使用。
+          开启后请点「开始连播」。
+          仅发送非计分练习的题型、题干、选项及重答时已判错的组合。重试模式可多次调用，重新请求会计费并占用次数。答案可能有误，请遵守课程规则。
         </p>
         <footer>
           <button id="save" type="submit">应用设置</button

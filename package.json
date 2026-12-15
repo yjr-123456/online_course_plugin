@@ -1,6 +1,6 @@
 {
   "name": "course-pip",
-  "version": "2.5.1",
+  "version": "2.6.0",
   "description": "智慧树互动小窗和雨课堂视频连播用户脚本",
   "private": true,
   "type": "module",
@@ -13,7 +13,7 @@
     "check": "node tools/build.mjs --check",
     "test": "npm run check && node --test tests/course.test.mjs tests/deepseek.test.mjs",
     "release": "npm test && node tools/release.mjs",
-    "test:extension": "node --test tests/extension.test.mjs"
+    "test:extension": "node --test --test-concurrency=1 tests/extension.test.mjs tests/retry.test.mjs"
   },
   "devDependencies": {
     "esbuild": "0.25.12",

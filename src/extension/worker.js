@@ -24,7 +24,7 @@ async function settings(m) {
   if (
     enable &&
     (!Number.isInteger(m.tab) ||
-      !['suggest', 'auto'].includes(mode) ||
+      !['suggest', 'auto', 'retry'].includes(mode) ||
       !Number.isInteger(limit) ||
       limit < 1 ||
       limit > 100)

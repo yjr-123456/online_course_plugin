@@ -26,7 +26,22 @@ export function validateQuestion(input) {
     )
   )
     return null;
-  return { kind, title, choices };
+  const wrong = input.wrong;
+  if (
+    wrong !== undefined &&
+    (!Array.isArray(wrong) ||
+      wrong.length > 100 ||
+      wrong.some(
+        (x) =>
+          typeof x !== 'string' ||
+          !/^[A-H]{1,8}$/.test(x) ||
+          [...x].some((c) => c.charCodeAt(0) - 65 >= choices.length) ||
+          [...new Set(x)].sort().join('') !== x ||
+          (kind !== '多选题' && x.length !== 1),
+      ))
+  )
+    return null;
+  return { kind, title, choices, ...(wrong?.length ? { wrong } : {}) };
 }
 export function parseReply(data, q) {
   const first = data?.choices?.[0];
@@ -48,6 +63,8 @@ export function parseReply(data, q) {
     )
   )
     return { error: '模型未给出有效答案，请手动作答' };
+  if (q.wrong?.includes([...letters].sort().join('')))
+    return { error: '模型重复了已判错的组合', retryable: true };
   return {
     letters,
     reason: typeof output.reason === 'string' ? output.reason.trim().slice(0, 100) : '',
@@ -72,21 +89,35 @@ export async function ask(key, question, signal, send = fetch) {
         temperature: 0,
         response_format: { type: 'json_object' },
         messages: [
-          { role: 'system', content: instruction },
+          {
+            role: 'system',
+            content:
+              instruction +
+              (q.wrong ? ' wrong 中列出了已判错的完整选项组合。重新分析，不要重复这些组合。' : ''),
+          },
           {
             role: 'user',
             content: JSON.stringify({
               kind: q.kind,
               title: q.title,
+              wrong: q.wrong,
               choices: q.choices.map((x, i) => String.fromCharCode(65 + i) + '. ' + x),
             }),
           },
         ],
       }),
     });
-    if (!res.ok) return { error: errors[res.status] || '请求失败 HTTP ' + res.status };
-    return parseReply(await res.json(), q);
+    if (!res.ok)
+      return {
+        error: errors[res.status] || '请求失败 HTTP ' + res.status,
+        retryable: res.status === 429 || res.status >= 500,
+      };
+    const reply = parseReply(await res.json(), q);
+    return reply.error ? { ...reply, retryable: true } : reply;
   } catch {
-    return { error: signal.aborted ? '请求已取消或超时' : '无法连接 DeepSeek，请检查网络' };
+    return {
+      error: signal.aborted ? '请求已取消或超时' : '无法连接 DeepSeek，请检查网络',
+      retryable: true,
+    };
   }
 }
