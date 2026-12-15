@@ -15,7 +15,7 @@
 
 ## 本地打包
 
-更新版本时执行 `npm version patch --no-git-tag-version`，按需将 patch 改成 minor 或 major。更新 CHANGELOG，重新构建并测试，再提交所有改动。确保工作区干净后运行 `npm run release`。该命令将 Git 当前提交导出到 `release/`，生成完整源码 ZIP、仅含安装文件和许可证的 ZIP 以及 SHA-256 清单。该命令不会创建远程仓库、推送或上传。
+更新版本时执行 `npm version patch --no-git-tag-version`，按需将 patch 改成 minor 或 major。更新 CHANGELOG，重新构建并测试，再提交所有改动。确保工作区干净后运行 `npm run release`。该命令将 Git 当前提交导出到 `release/`，生成完整源码 ZIP、普通安装包、可选的 DeepSeek 扩展包 以及 SHA-256 清单。该命令不会创建远程仓库、推送或上传。
 
 在 Windows 中可通过 `Get-FileHash -Algorithm SHA256 文件名` 核对下载的 ZIP。建议发布前解压源码包到空目录，执行 `npm ci` 与 `npm test`。
 

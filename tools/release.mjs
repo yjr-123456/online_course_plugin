@@ -15,6 +15,7 @@ const base = 'course-pip-' + version;
 const sums = [];
 for (const [suffix, paths] of [
   ['source', []],
+  ['deepseek', ['LICENSE', 'DEEPSEEK.md', 'dist/deepseek']],
   ['install', ['LICENSE', 'dist/install.html', 'dist/course-pip.user.js']],
 ]) {
   const filename = base + '-' + suffix + '.zip';

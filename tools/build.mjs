@@ -23,10 +23,10 @@ const metadata = [
   '// ==/UserScript==',
   '',
 ].join('\n');
-async function compile(minify) {
+async function compile(minify, entry = 'src/main.js') {
   const result = await build({
     absWorkingDir: root,
-    entryPoints: ['src/main.js'],
+    entryPoints: [entry],
     bundle: true,
     format: 'iife',
     target: 'es2022',
@@ -48,10 +48,18 @@ new Script(decodeURIComponent(bookmark.slice('javascript:'.length)));
 const html = (await read('tools/install.html'))
   .replaceAll('@@VERSION@@', version)
   .replace('@@BOOKMARK@@', () => bookmark);
-if (!process.argv.includes('--check')) await mkdir(resolve(root, 'dist'), { recursive: true });
+if (!process.argv.includes('--check')) await mkdir(resolve(root, 'dist/deepseek'), { recursive: true });
 for (const [file, data] of [
   ['dist/course-pip.user.js', userscript],
   ['dist/install.html', html],
+  [
+    'dist/deepseek/manifest.json',
+    (await read('src/extension/manifest.json')).replace('@@VERSION@@', version),
+  ],
+  ['dist/deepseek/popup.html', await read('src/extension/popup.html')],
+  ['dist/deepseek/popup.js', await read('src/extension/popup.js')],
+  ['dist/deepseek/content.js', await compile(false, 'src/extension/content.js')],
+  ['dist/deepseek/worker.js', await compile(false, 'src/extension/worker.js')],
 ]) {
   if (process.argv.includes('--check')) {
     if ((await read(file)) !== data) throw Error(file + ' 已过期，请运行 npm run build');

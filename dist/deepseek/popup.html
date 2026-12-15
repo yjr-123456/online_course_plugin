@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>Course PiP · DeepSeek</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        width: 340px;
+        background: #f3f8f7;
+        color: #132f3e;
+        font:
+          14px/1.6 system-ui,
+          'Microsoft YaHei',
+          sans-serif;
+      }
+      main {
+        padding: 18px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 19px;
+      }
+      small {
+        color: #42716e;
+      }
+      label {
+        display: block;
+        font-weight: bold;
+        margin: 12px 0 0;
+      }
+      input,
+      select,
+      button {
+        font: inherit;
+        padding: 8px 10px;
+        border: 1px solid #bed5d1;
+        background: white;
+        border-radius: 8px;
+      }
+      input,
+      select {
+        width: 100%;
+        margin-top: 4px;
+      }
+      p {
+        font-size: 13px;
+        color: #43606b;
+      }
+      button {
+        cursor: pointer;
+        color: #164558;
+      }
+      #save {
+        background: #076c5c;
+        color: white;
+        font-weight: bold;
+        flex: 1;
+      }
+      footer {
+        display: flex;
+        gap: 8px;
+      }
+      output {
+        display: block;
+        margin-top: 10px;
+        color: #135d53;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <small>Course PiP　/　智慧树</small>
+      <h1>DeepSeek 随堂练习</h1>
+      <form id="form" autocomplete="off">
+        <label for="key">API 密钥</label
+        ><input
+          id="key"
+          type="password"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="输入新密钥，仅本次浏览器会话有效"
+        />
+        <label for="mode">当前课程页</label
+        ><select id="mode">
+          <option value="off">关闭</option>
+          <option value="suggest">只显示建议和简短理由</option>
+          <option value="auto">尝试自动点选、提交和续播</option>
+        </select>
+        <label for="limit">本次调用上限（1 至 100 次）</label
+        ><input id="limit" type="number" min="1" max="100" value="20" required />
+        <p>
+          开启后请点「开始连播」。仅向 DeepSeek
+          发送非计分练习的题型、题干和选项。调用会计费，答案可能有误。自动模式可能引发页面跳转，需按课程规则使用。
+        </p>
+        <footer>
+          <button id="save" type="submit">应用设置</button
+          ><button id="clear" type="button">关闭并清除密钥</button>
+        </footer>
+        <output id="message" role="status"></output>
+      </form>
+    </main>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

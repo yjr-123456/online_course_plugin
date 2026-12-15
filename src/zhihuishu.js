@@ -1,5 +1,5 @@
 import pipStyle from './pip.css';
-export function mountTree(course, signal) {
+export function mountTree(course, signal, connectAI = null) {
   const isTree = () =>
     !signal.aborted && new URLSearchParams(location.search).get('recruitAndCourseId') === course;
   const host = document.createElement('div');
@@ -28,6 +28,12 @@ export function mountTree(course, signal) {
     <small id="hint">已知题显示答案，关闭弹题后续播</small></section></article>`;
   document.body.append(host);
   const el = (k) => root.getElementById(k);
+  const aiStatus = document.createElement('small');
+  aiStatus.style.color = '#83e7cb';
+  if (connectAI) el('info').after(aiStatus);
+  const ai = connectAI?.(signal, (text) => {
+    aiStatus.textContent = text;
+  });
   const txt = (e) => (e?.innerText || e?.textContent || '').trim();
   const visible = (e) =>
     !!(e && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
@@ -121,9 +127,15 @@ export function mountTree(course, signal) {
       span.setEndBefore(list);
       content = span.cloneContents();
       content
-        .querySelectorAll('.right,.error,.answer,.answer-tit,script,style')
+        .querySelectorAll(
+          '.right,.error,.answer,.answer-tit,script,style,[hidden],[aria-hidden=true],template,noscript',
+        )
         .forEach((x) => x.remove());
     }
+    const kind = txt(heading).match(/单选题|多选题|判断题/)?.[0];
+    const fullTitle = txt(content)
+      .replace(/^\s*(?:【(?:单选题|多选题|判断题)】|\[(?:单选题|多选题|判断题)\])\s*/, '')
+      .trim();
     const title = norm(txt(content))
       .replace(/^([【\[]?(单选题|多选题|判断题)[】\]]?|\d+[.、])+/, '')
       .replace(/[?。:]+$/, '');
@@ -140,7 +152,11 @@ export function mountTree(course, signal) {
       new Set(choices).size === items.length &&
       !content.querySelector('img,video,audio,canvas,svg') &&
       !list.querySelector('img,video,audio,canvas,svg:not(.topic-option),.item-topic svg');
-    return { title, items, choices, sig, safe };
+    const fullChoices = items.map((x) =>
+      (txt(x.querySelector('.item-topic')) || txt(x)).replace(/^[A-H][.、:：]\s*/, ''),
+    );
+    const prompt = { kind, title: fullTitle, choices: fullChoices };
+    return { title, items, choices, sig, safe, prompt };
   }
   const selected = (e) =>
     !!e?.querySelector('input:checked,.active,.iconxuanzhong,[aria-checked=true]') ||
@@ -178,7 +194,10 @@ export function mountTree(course, signal) {
     copyText = '',
     lastReport = 0;
   const seen = new Set();
+  let aiPicked = false;
   function clearQuiz() {
+    ai?.reset();
+    aiPicked = false;
     if (savedTitle && document.title.startsWith('【请答题】')) document.title = savedTitle;
     savedTitle = '';
     quizAt = answeredAt = 0;
@@ -245,9 +264,12 @@ export function mountTree(course, signal) {
       savedTitle = document.title;
       document.title = '【请答题】' + savedTitle;
     }
-    const { title, items, choices, sig, safe } = readQuestion(q);
-    if (sig !== quizSig) {
-      quizSig = sig;
+    const { title, items, choices, sig, safe, prompt } = readQuestion(q);
+    const identity = JSON.stringify([unit, prompt.kind, title, choices]);
+    if (identity !== quizSig) {
+      ai?.reset();
+      aiPicked = false;
+      quizSig = identity;
       quizAt = now;
       tried = '';
       answeredAt = 0;
@@ -257,6 +279,8 @@ export function mountTree(course, signal) {
     el('copy').hidden = !title;
     say('第 ' + unit + ' 节有弹题，请在页面作答');
     if (!practice(q)) {
+      ai?.reset();
+      aiPicked = false;
       el('hint').textContent = '未确认练习类型，等待你手动作答';
       return;
     }
@@ -289,8 +313,7 @@ export function mountTree(course, signal) {
       const next = btn(q, /^(下一题|继续学习|继续播放|关闭)$/);
       const multi = q.querySelectorAll('.el-pager li,.topic-number li').length > 1;
       if (
-        !mini &&
-        el('auto').checked &&
+        ((aiPicked && ai?.auto()) || (!mini && !ai?.enabled() && el('auto').checked)) &&
         !manual &&
         !closing &&
         now - answeredAt > 2500 &&
@@ -302,7 +325,30 @@ export function mountTree(course, signal) {
       }
       return;
     }
-    const match = safe && bank.get(sig);
+    let match = safe && bank.get(sig);
+    let advice = null;
+    if (
+      ai?.enabled() &&
+      !match &&
+      safe &&
+      !manual &&
+      !items.some(selected) &&
+      current() === unit &&
+      !target &&
+      !tried
+    ) {
+      advice = ai.resolve(prompt, now);
+      if (advice?.pending || advice?.error) {
+        say(advice.error ? 'DeepSeek · ' + advice.error : 'DeepSeek · 正在分析随堂练习…');
+        el('hint').textContent = '可随时手动作答，本题不自动重试';
+        return;
+      }
+      if (advice?.selected) match = advice.selected.map(norm);
+    } else if (!match && aiPicked && ai?.auto() && safe && !manual && current() === unit && !target) {
+      // Reuse the same reply during the selection and submission steps.
+      advice = ai.resolve(prompt, now);
+      if (advice?.selected) match = advice.selected.map(norm);
+    }
     if (!match || !match.length || !match.every((x) => choices.includes(x))) {
       el('hint').textContent = '完成并关闭弹题后自动续播';
       return;
@@ -311,14 +357,16 @@ export function mountTree(course, signal) {
       .map((x, i) => (match.includes(x) ? String.fromCharCode(65 + i) + ' ' + x : ''))
       .filter(Boolean)
       .join('、');
-    say('参考答案 · ' + ref);
+    say((advice ? 'DeepSeek · ' : '参考答案 · ') + ref + (advice?.reason ? '　' + advice.reason : ''));
     el('hint').textContent = '请点选并关闭弹题，视频将继续播放';
-    if (mini || !el('auto').checked || manual || now - quizAt < 1100) return;
+    const allowAuto = ai?.enabled() ? ai.auto() && !advice?.error : !mini && el('auto').checked;
+    if (!allowAuto || manual || now - quizAt < 1100 || current() !== unit || target) return;
     if (!tried) {
       if (items.some(selected)) {
         manual = true;
         return;
       }
+      aiPicked = !!ai?.auto();
       tried = 'choosing';
       for (const [i, x] of items.entries())
         if (match.includes(choices[i]) && q.isConnected && visible(q))
@@ -367,6 +415,11 @@ export function mountTree(course, signal) {
     if (!running) return;
     const q = quiz();
     if (other()) return stop('请先处理验证或其他弹窗，再开始连播', true);
+    if (q && (id !== unit || target)) {
+      ai?.reset();
+      aiPicked = false;
+      return stop('章节切换中出现题目，请先确认课程', true);
+    }
     if (q) return handleQuiz(q, now);
     if (quizAt) {
       clearQuiz();
@@ -597,7 +650,9 @@ export function mountTree(course, signal) {
         const msg = el('msg').textContent;
         set(
           'tag',
-          msg.startsWith('参考答案') || msg.startsWith('弹题已作答') ? msg : '随堂练习 · 请在此作答',
+          msg.startsWith('DeepSeek') || msg.startsWith('参考答案') || msg.startsWith('弹题已作答')
+            ? msg
+            : '随堂练习 · 请在此作答',
         );
       }
     }

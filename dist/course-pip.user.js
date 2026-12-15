@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Course PiP · 智慧树与雨课堂
 // @namespace    course-pip.local
-// @version      2.4.0
+// @version      2.5.0
 // @description  智慧树互动小窗、随堂练习与雨课堂视频连播
 // @license      MIT
 // @match        https://studyvideoh5.zhihuishu.com/stuStudy*
@@ -30,10 +30,10 @@
   var pip_default = "* {\n  box-sizing: border-box;\n}\nbody {\n  margin: 0;\n  background: #081723;\n  color: white;\n  font:\n    14px/1.5 'Microsoft YaHei',\n    sans-serif;\n  height: 100dvh;\n  display: flex;\n  flex-direction: column;\n}\n#stage {\n  position: relative;\n  min-height: 0;\n  flex: 1;\n  background: #05090e;\n}\ncanvas {\n  width: 100%;\n  height: 100%;\n  object-fit: contain;\n  display: block;\n}\n[hidden] {\n  display: none !important;\n}\n#notice {\n  position: absolute;\n  inset: 0;\n  display: grid;\n  place-items: center;\n  background: #0c2134df;\n  text-align: center;\n  padding: 12px;\n}\n#tools {\n  background: #102c40;\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  padding: 9px 10px;\n  flex-wrap: wrap;\n}\n#details {\n  min-width: 74px;\n  flex: 1;\n  overflow: hidden;\n}\n#details > * {\n  display: block;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n#clock {\n  font-size: 12px;\n  color: #b7d3df;\n  font-variant-numeric: tabular-nums;\n}\n#tools button,\n#next {\n  background: #244960;\n  color: white;\n  cursor: pointer;\n  border: 0;\n  font: inherit;\n  border-radius: 8px;\n  padding: 7px 10px;\n  white-space: nowrap;\n}\n#tools button:hover,\n#next:hover {\n  filter: brightness(1.15);\n}\n#tools button:disabled,\n#next[aria-disabled='true'] {\n  opacity: 0.55;\n  cursor: default;\n}\n#next {\n  position: relative;\n  background: #83e7cb;\n  color: #092c38;\n  font-weight: bold;\n  overflow: hidden;\n}\n#next > li {\n  position: absolute !important;\n  inset: 0 !important;\n  opacity: 0 !important;\n  display: block !important;\n  overflow: hidden !important;\n  cursor: pointer;\n  list-style: none;\n  width: 100% !important;\n  height: 100% !important;\n}\n#next > li * {\n  pointer-events: none;\n}\n#meter {\n  height: 3px;\n  flex: none;\n  background: #284558;\n}\n#elapsed {\n  background: #6de0c2;\n  height: 100%;\n  width: 0;\n}\n#sheet {\n  position: absolute;\n  inset: 0;\n  overflow: auto;\n  background: #f6f9fc;\n  color: #163247;\n  padding: 0 14px 12px;\n  overflow-wrap: anywhere;\n  font-size: 15px;\n}\n#sheet .el-dialog {\n  width: auto !important;\n  margin: 0 !important;\n  position: static !important;\n  height: auto !important;\n  transform: none !important;\n}\n#sheet .el-dialog__header {\n  padding: 10px 0 0;\n}\n#sheet .el-dialog__header > * {\n  margin: 0;\n}\n#sheet .el-dialog__header p {\n  font-size: 12px;\n  color: #506979;\n}\n#sheet .el-dialog__header h4,\n#sheet .el-dialog__headerbtn,\n#sheet .el-scrollbar__bar {\n  display: none;\n}\n#sheet .el-scrollbar,\n#sheet .el-scrollbar__wrap,\n#sheet .el-dialog__body,\n#sheet .radio {\n  height: auto !important;\n  max-height: none !important;\n  overflow: visible !important;\n  margin: 0 !important;\n  padding: 0 !important;\n}\n#sheet .topic-title {\n  font-weight: bold;\n}\n#sheet p {\n  margin: 6px 0;\n}\n#sheet img {\n  max-width: 100%;\n  height: auto;\n}\n#sheet .el-pagination,\n#sheet .el-pager,\n#sheet .dialog-footer {\n  display: flex;\n  gap: 6px;\n  align-items: center;\n  justify-content: center;\n}\n#sheet .el-pager,\n#sheet .topic-list {\n  list-style: none;\n  padding: 0;\n  margin: 8px 0;\n}\n#sheet .topic-item {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  cursor: pointer;\n  padding: 9px 12px;\n  border: 1px solid #d6e4eb;\n  background: white;\n  border-radius: 9px;\n  margin: 6px 0;\n}\n#sheet .topic-item:hover,\n#sheet .topic-item[data-on] {\n  border-color: #08927d;\n  background: #dff7f1;\n}\n#sheet svg.topic-option {\n  display: block;\n  width: 16px;\n  height: 16px;\n  border: 2px solid #9cb1ba;\n  border-radius: 50%;\n}\n#sheet [data-on] svg.topic-option {\n  background: #0a8c77;\n  border-color: #0a8c77;\n  box-shadow: inset 0 0 0 2px white;\n}\n#sheet .item-topic {\n  min-width: 0;\n}\n#sheet .right {\n  color: #007961;\n}\n#sheet .error {\n  color: #bc3a25;\n}\n#sheet .el-dialog__footer {\n  position: sticky;\n  bottom: -12px;\n  background: #f6f9fc;\n  padding: 8px 0 14px;\n  text-align: center;\n  display: flex;\n  justify-content: center;\n  gap: 9px;\n}\n#sheet button,\n#sheet .btn,\n#sheet .el-pager li {\n  border: 0;\n  border-radius: 7px;\n  font: inherit;\n  cursor: pointer;\n  padding: 5px 13px;\n  background: #176a7b;\n  color: white;\n  display: inline-block;\n}\n#sheet .btn-prev:before {\n  content: '‹';\n}\n#sheet .btn-next:before {\n  content: '›';\n}\n#sheet button:disabled {\n  opacity: 0.5;\n}\n#sheet .el-pager .active {\n  background: #064655;\n}\n#tag {\n  color: #087261;\n  font-weight: bold;\n  font-size: 13px;\n  padding: 9px 0 0;\n}\n@media (max-width: 420px) {\n  #tools {\n    gap: 5px;\n    padding: 6px;\n  }\n  #tools button,\n  #next {\n    padding: 6px 8px;\n    font-size: 13px;\n  }\n  #sheet {\n    padding: 0 9px 6px;\n  }\n  #tools #sound {\n    display: none;\n  }\n}\n";
 
   // src/zhihuishu.js
-  function mountTree(course, signal) {
+  function mountTree(course, signal, connectAI = null) {
     const isTree = () => !signal.aborted && new URLSearchParams(location.search).get("recruitAndCourseId") === course;
     const host = document.createElement("div");
-    host.dataset.version = "2.4.0";
+    host.dataset.version = "2.5.0";
     host.id = "course-pip-panel";
     host.style.cssText = "position:fixed;left:12px;bottom:65px;z-index:2147483600";
     const root = host.attachShadow({ mode: "open" });
@@ -58,6 +58,12 @@
     <small id="hint">已知题显示答案，关闭弹题后续播</small></section></article>`;
     document.body.append(host);
     const el = (k) => root.getElementById(k);
+    const aiStatus = document.createElement("small");
+    aiStatus.style.color = "#83e7cb";
+    if (connectAI) el("info").after(aiStatus);
+    const ai = connectAI?.(signal, (text) => {
+      aiStatus.textContent = text;
+    });
     const txt = (e) => (e?.innerText || e?.textContent || "").trim();
     const visible = (e) => !!(e && e.getClientRects().length && getComputedStyle(e).visibility !== "hidden");
     const norm = (s) => s.normalize("NFKC").replace(/\s+/g, "").trim();
@@ -131,8 +137,12 @@
         span.setStartBefore(heading);
         span.setEndBefore(list);
         content = span.cloneContents();
-        content.querySelectorAll(".right,.error,.answer,.answer-tit,script,style").forEach((x) => x.remove());
+        content.querySelectorAll(
+          ".right,.error,.answer,.answer-tit,script,style,[hidden],[aria-hidden=true],template,noscript"
+        ).forEach((x) => x.remove());
       }
+      const kind = txt(heading).match(/单选题|多选题|判断题/)?.[0];
+      const fullTitle = txt(content).replace(/^\s*(?:【(?:单选题|多选题|判断题)】|\[(?:单选题|多选题|判断题)\])\s*/, "").trim();
       const title = norm(txt(content)).replace(/^([【\[]?(单选题|多选题|判断题)[】\]]?|\d+[.、])+/, "").replace(/[?。:]+$/, "");
       const items = [...q.querySelectorAll(".topic-list .topic-item")].filter(visible);
       const choices = items.map(
@@ -140,7 +150,11 @@
       );
       const sig = signature(title, choices);
       const safe = title && items.length >= 2 && items.length <= 8 && choices.every(Boolean) && new Set(choices).size === items.length && !content.querySelector("img,video,audio,canvas,svg") && !list.querySelector("img,video,audio,canvas,svg:not(.topic-option),.item-topic svg");
-      return { title, items, choices, sig, safe };
+      const fullChoices = items.map(
+        (x) => (txt(x.querySelector(".item-topic")) || txt(x)).replace(/^[A-H][.、:：]\s*/, "")
+      );
+      const prompt = { kind, title: fullTitle, choices: fullChoices };
+      return { title, items, choices, sig, safe, prompt };
     }
     const selected = (e) => !!e?.querySelector("input:checked,.active,.iconxuanzhong,[aria-checked=true]") || e?.classList.contains("active") || [...e.querySelectorAll("svg use")].some(
       (u) => /xuanzhong/i.test(u.getAttribute("xlink:href") || u.getAttribute("href") || "")
@@ -152,7 +166,10 @@
     let pauseAt = 0, resume = 0, transition = 0, quizAt = 0, quizSig = "", answeredAt = 0, tried = "", manual = false, closing = false;
     let savedTitle = "", copyText = "", lastReport = 0;
     const seen = /* @__PURE__ */ new Set();
+    let aiPicked = false;
     function clearQuiz() {
+      ai?.reset();
+      aiPicked = false;
       if (savedTitle && document.title.startsWith("【请答题】")) document.title = savedTitle;
       savedTitle = "";
       quizAt = answeredAt = 0;
@@ -216,9 +233,12 @@
         savedTitle = document.title;
         document.title = "【请答题】" + savedTitle;
       }
-      const { title, items, choices, sig, safe } = readQuestion(q);
-      if (sig !== quizSig) {
-        quizSig = sig;
+      const { title, items, choices, sig, safe, prompt } = readQuestion(q);
+      const identity = JSON.stringify([unit, prompt.kind, title, choices]);
+      if (identity !== quizSig) {
+        ai?.reset();
+        aiPicked = false;
+        quizSig = identity;
         quizAt = now;
         tried = "";
         answeredAt = 0;
@@ -228,6 +248,8 @@
       el("copy").hidden = !title;
       say("第 " + unit + " 节有弹题，请在页面作答");
       if (!practice(q)) {
+        ai?.reset();
+        aiPicked = false;
         el("hint").textContent = "未确认练习类型，等待你手动作答";
         return;
       }
@@ -252,26 +274,41 @@
         el("hint").textContent = "请关闭弹题，视频将从原处继续";
         const next = btn(q, /^(下一题|继续学习|继续播放|关闭)$/);
         const multi = q.querySelectorAll(".el-pager li,.topic-number li").length > 1;
-        if (!mini && el("auto").checked && !manual && !closing && now - answeredAt > 2500 && next && (!multi || norm(txt(next)) === "下一题")) {
+        if ((aiPicked && ai?.auto() || !mini && !ai?.enabled() && el("auto").checked) && !manual && !closing && now - answeredAt > 2500 && next && (!multi || norm(txt(next)) === "下一题")) {
           closing = true;
           next.click();
         }
         return;
       }
-      const match = safe && bank.get(sig);
+      let match = safe && bank.get(sig);
+      let advice = null;
+      if (ai?.enabled() && !match && safe && !manual && !items.some(selected) && current() === unit && !target && !tried) {
+        advice = ai.resolve(prompt, now);
+        if (advice?.pending || advice?.error) {
+          say(advice.error ? "DeepSeek · " + advice.error : "DeepSeek · 正在分析随堂练习…");
+          el("hint").textContent = "可随时手动作答，本题不自动重试";
+          return;
+        }
+        if (advice?.selected) match = advice.selected.map(norm);
+      } else if (!match && aiPicked && ai?.auto() && safe && !manual && current() === unit && !target) {
+        advice = ai.resolve(prompt, now);
+        if (advice?.selected) match = advice.selected.map(norm);
+      }
       if (!match || !match.length || !match.every((x) => choices.includes(x))) {
         el("hint").textContent = "完成并关闭弹题后自动续播";
         return;
       }
       const ref = choices.map((x, i) => match.includes(x) ? String.fromCharCode(65 + i) + " " + x : "").filter(Boolean).join("、");
-      say("参考答案 · " + ref);
+      say((advice ? "DeepSeek · " : "参考答案 · ") + ref + (advice?.reason ? "　" + advice.reason : ""));
       el("hint").textContent = "请点选并关闭弹题，视频将继续播放";
-      if (mini || !el("auto").checked || manual || now - quizAt < 1100) return;
+      const allowAuto = ai?.enabled() ? ai.auto() && !advice?.error : !mini && el("auto").checked;
+      if (!allowAuto || manual || now - quizAt < 1100 || current() !== unit || target) return;
       if (!tried) {
         if (items.some(selected)) {
           manual = true;
           return;
         }
+        aiPicked = !!ai?.auto();
         tried = "choosing";
         for (const [i, x] of items.entries())
           if (match.includes(choices[i]) && q.isConnected && visible(q))
@@ -307,6 +344,11 @@
       if (!running) return;
       const q = quiz();
       if (other()) return stop("请先处理验证或其他弹窗，再开始连播", true);
+      if (q && (id !== unit || target)) {
+        ai?.reset();
+        aiPicked = false;
+        return stop("章节切换中出现题目，请先确认课程", true);
+      }
       if (q) return handleQuiz(q, now);
       if (quizAt) {
         clearQuiz();
@@ -512,7 +554,7 @@
           const msg = el("msg").textContent;
           set(
             "tag",
-            msg.startsWith("参考答案") || msg.startsWith("弹题已作答") ? msg : "随堂练习 · 请在此作答"
+            msg.startsWith("DeepSeek") || msg.startsWith("参考答案") || msg.startsWith("弹题已作答") ? msg : "随堂练习 · 请在此作答"
           );
         }
       }
@@ -721,7 +763,7 @@
   function mountRain(base, signal) {
     const host = document.createElement("div");
     host.id = "course-pip-panel";
-    host.dataset.version = "2.4.0";
+    host.dataset.version = "2.5.0";
     host.style.cssText = "position:fixed;bottom:16px;right:18px;z-index:2147483600";
     const ui = host.attachShadow({ mode: "open" });
     ui.innerHTML = `<style>
@@ -952,7 +994,7 @@
   if (window === window.top && getRoute(location)) {
     const slot = Symbol.for("course-pip.session");
     const previous = window[slot];
-    if (previous?.version === "2.4.0") {
+    if (previous?.version === "2.5.0") {
       previous.refresh();
     } else {
       let refresh = function(reopen = true) {
@@ -977,7 +1019,7 @@
       let current = null, controller;
       const timer = setInterval(() => refresh(false), 700);
       window[slot] = {
-        version: "2.4.0",
+        version: "2.5.0",
         refresh,
         dispose() {
           clearInterval(timer);

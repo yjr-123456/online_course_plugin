@@ -19,3 +19,4 @@ jobs:
       - run: npm test
         env:
           PIP_BROWSER: chromium
+      - run: npm run test:extension
